@@ -18,7 +18,7 @@ if (!defined("PLUGIN_RP_DIR")) {
 if (!isset($_SESSION['alert_displayedRP']) && isset($_SESSION['glpiID']) && $_SESSION['glpiactiveprofile']['name'] == 'Super-Admin'){
    $_SESSION['alert_displayedRP'] = true;
    //token GitHub et identification du répertoire
-   $token = 'ghp_JETON_RETIRE';
+   $token = 'github_pat_JETON_RETIRE';
    $owner = 'LRYDark';
    $repo = 'rp';
 
