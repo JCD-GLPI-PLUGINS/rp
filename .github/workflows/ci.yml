@@ -151,6 +151,12 @@ jobs:
           for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:8088/index.php && break; sleep 1; done
           python3 plugin/.github/ci/smoke.py http://127.0.0.1:8088 "$PLUGIN" glpi/files/_log
 
+      # Règles propres au plugin (menu, alertes, colonnes, exports, réaffectation), sur la base de la CI.
+      - name: Règles du plugin
+        run: |
+          [ -f plugin/.github/ci/test_regles.php ] || { echo "Aucun test fonctionnel."; exit 0; }
+          php plugin/.github/ci/test_regles.php "$PWD/glpi"
+
       - name: Journaux (en cas d'échec)
         if: failure()
         run: |

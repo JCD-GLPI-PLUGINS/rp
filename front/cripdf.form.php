@@ -453,30 +453,37 @@ if (!function_exists('rp_pdf_append_images')) {
 
     $content = "";
     if($glpi_tickets->requesttypes_id != 7 && $FORM == 'FormClient'){
-        $content .= "&#60;h1&#62;Prise en charge du materiel le ".$date." à ".$heure."&#60;/h1&#62;
-                    &#60;h2&#62;Informations client&#60;/h2&#62;
-                    &#60;div&#62;&#60;strong&#62;1) Numéro de serie : &#60;/strong&#62;". $SERIALNUMBER ."&#60;/div&#62;
-                    &#60;div&#62;&#60;strong&#62;2) Marque / Model : &#60;/strong&#62;". $MODEL ."&#60;/div&#62;
-                    &#60;div&#62;&#60;strong&#62;3) Nom de session : &#60;/strong&#62;". $IDSESSION ."&#60;/div&#62;
-                    &#60;div&#62;&#60;strong&#62;4) Mot de passe : &#60;/strong&#62;". $PASSWORD ."&#60;/div&#62;
-                    &#60;div&#62;&#60;strong&#62;5) Nom de la personne en charge du materiel : &#60;/strong&#62;". $NAMERESPMAT ."&#60;/div&#62;
-                    &#60;div&#62;&#60;strong&#62;6) Téléphone / Mail de la personne en charge du materiel : &#60;/strong&#62;". $COORDRESPMAT ."&#60;/div&#62;";
-    
+        // Vraies balises, valeurs échappées. Écrite en balises encodées (`&#60;h1&#62;`, convention de GLPI 10),
+        // la fiche s'affichait balises comprises, dans le PDF comme dans la tâche du ticket : GLPI 11 et 12 ne
+        // décodent plus ce contenu.
+        $e = static fn($value): string => htmlspecialchars(trim((string)$value), ENT_QUOTES, 'UTF-8');
+        $accessoires = array_filter(array_map(
+            static fn($value): string => trim((string)$value, " /\t\n\r"),
+            [$MOUSE, $KEYBOARD, $BAG, $FEED, $DOCKSTATION, $OTHER]
+        ), 'strlen');
+        $content .= "<h1>Prise en charge du matériel le " . $date . " à " . $heure . "</h1>\n"
+            . "<h2>Informations client</h2>\n"
+            . "<div><strong>1) Numéro de série : </strong>" . $e($SERIALNUMBER) . "</div>\n"
+            . "<div><strong>2) Marque / Modèle : </strong>" . $e($MODEL) . "</div>\n"
+            . "<div><strong>3) Nom de session : </strong>" . $e($IDSESSION) . "</div>\n"
+            . "<div><strong>4) Mot de passe : </strong>" . $e($PASSWORD) . "</div>\n"
+            . "<div><strong>5) Nom de la personne en charge du matériel : </strong>" . $e($NAMERESPMAT) . "</div>\n"
+            . "<div><strong>6) Téléphone / Mail de la personne en charge du matériel : </strong>" . $e($COORDRESPMAT) . "</div>\n";
+
         if($EQUAL == 'equal'){
-            $content .= "&#60;div&#62;&#60;strong&#62;7) L'utilisateur du materiel est différent de la personne l'ayant pris en charge : &#60;/strong&#62;Oui&#60;/div&#62;
-    
-                        &#60;div&#62;&#60;strong&#62;8) Nom de l'utilisateur du materiel : &#60;/strong&#62;". $NAMEUTILPMAT ."&#60;/div&#62;
-                        &#60;div&#62;&#60;strong&#62;9) Téléphone / Mail de l'utilisateur du materiel : &#60;/strong&#62;". $COORDUTILPMAT ."&#60;/div&#62;";
+            $content .= "<div><strong>7) L'utilisateur du matériel est différent de la personne l'ayant pris en charge : </strong>Oui</div>\n"
+                . "<div><strong>8) Nom de l'utilisateur du matériel : </strong>" . $e($NAMEUTILPMAT) . "</div>\n"
+                . "<div><strong>9) Téléphone / Mail de l'utilisateur du matériel : </strong>" . $e($COORDUTILPMAT) . "</div>\n";
         }else{
-            $content .= "&#60;div&#62;&#60;strong&#62;7) L'utilisateur du materiel est différent de la personne l'ayant pris en charge : &#60;/strong&#62;Non&#60;/div&#62;";
-        }          
-            $content .= "&#60;h2&#62;&#60;/h2&#62;
-                        &#60;h2&#62;Sauvegarde des données&#60;/h2&#62;
-                        &#60;div&#62;&#60;strong&#62;1) Sauvegarde des données : &#60;/strong&#62;". $DATASAVE ."&#60;/div&#62;
-                        &#60;div&#62;&#60;strong&#62;2) Formatage autorisé : &#60;/strong&#62;". $DATAFORMATTING ."&#60;/div&#62;
-                        &#60;h2&#62;&#60;/h2&#62;
-                        &#60;h2&#62;Accessoire(s)&#60;/h2&#62;
-                        &#60;div&#62;&#60;strong&#62;1) &#60;/strong&#62;". $MOUSE . $KEYBOARD . $BAG . $FEED . $DOCKSTATION . $OTHER ."&#60;/div&#62;";
+            $content .= "<div><strong>7) L'utilisateur du matériel est différent de la personne l'ayant pris en charge : </strong>Non</div>\n";
+        }
+        $content .= "<h2></h2>\n"
+            . "<h2>Sauvegarde des données</h2>\n"
+            . "<div><strong>1) Sauvegarde des données : </strong>" . $e($DATASAVE) . "</div>\n"
+            . "<div><strong>2) Formatage autorisé : </strong>" . $e($DATAFORMATTING) . "</div>\n"
+            . "<h2></h2>\n"
+            . "<h2>Accessoire(s)</h2>\n"
+            . "<div>" . ($accessoires ? $e(implode(', ', $accessoires)) : 'Aucun') . "</div>";
     }
 /* -- VARIABLES -- */
 
@@ -544,7 +551,7 @@ if (($config->fields['update_task_on_generate'] ?? 0) == 1) {
         if (PluginRpRichText::comparable($glpi_tickets->content ?? '') !== PluginRpRichText::comparable($_POST['DESCRIPTION_TICKET'])) {
             $input = [
                 'id' => $Ticket_id,
-                'content' => addslashes($new_desc)
+                'content' => $new_desc
             ];
 
             if ($ticket->update($input)) {
@@ -587,7 +594,7 @@ if (($config->fields['update_task_on_generate'] ?? 0) == 1) {
                 $input = [
                     'id' => $task_id,
                     'tickets_id' => $Ticket_id,
-                    'content' => addslashes($new_content)
+                    'content' => $new_content
                 ];
 
                 if ($ticket_task->update($input)) {
@@ -632,7 +639,7 @@ if (($config->fields['update_task_on_generate'] ?? 0) == 1) {
                     'id' => $suivi_id,
                     'itemtype' => 'Ticket',
                     'items_id' => $Ticket_id,
-                    'content' => addslashes($new_content)
+                    'content' => $new_content
                 ];
 
                 if ($followup->update($input)) {
@@ -1821,9 +1828,9 @@ $glpi_plugin_rp_cridetails = $DB->doQuery("SELECT * FROM `glpi_plugin_rp_crideta
         // update document
         $AddValue = "false";
         $input = ['id'          => $glpi_plugin_rp_cridetails_MultiDoc->id_documents,
-                  'name'        => addslashes('PDF : Fiche - ' . str_replace("?", "°", $glpi_tickets->name)),
-                  'filename'    => addslashes($FileName),
-                  'filepath'    => addslashes($FilePath),
+                  'name'        => 'PDF : Fiche - ' . str_replace("?", "°", $glpi_tickets->name),
+                  'filename'    => $FileName,
+                  'filepath'    => $FilePath,
                   'users_id'    => Session::getLoginUserID(),
                   'entities_id' => $ticket_entities->entities_id,
                   'is_recursive'=> 1];
@@ -1845,9 +1852,9 @@ $glpi_plugin_rp_cridetails = $DB->doQuery("SELECT * FROM `glpi_plugin_rp_crideta
             $NewDoc = $glpi_plugin_rp_cridetails_MultiDoc->id_documents;
         }
     }else{
-        $input = ['name'        => addslashes('PDF : Fiche - ' . str_replace("?", "°", $glpi_tickets->name)),
-                  'filename'    => addslashes($FileName),
-                  'filepath'    => addslashes($FilePath),
+        $input = ['name'        => 'PDF : Fiche - ' . str_replace("?", "°", $glpi_tickets->name),
+                  'filename'    => $FileName,
+                  'filepath'    => $FilePath,
                   'mime'        => 'application/pdf',
                   'users_id'    => Session::getLoginUserID(),
                   'entities_id' => $ticket_entities->entities_id,
@@ -1912,7 +1919,7 @@ $glpi_plugin_rp_cridetails = $DB->doQuery("SELECT * FROM `glpi_plugin_rp_crideta
                         
                 $input = ['id' => $Task_id,
                             'tickets_id' => $Ticket_id,
-                            'content' => addslashes($content)];
+                            'content' => pluginRpMaskSessionPassword($content)];
 
                 if($ticket_task->update($input)){
                     message('Élément mit à jour avec succès : (Tâche -> '.$Task_id.')', INFO);
@@ -1938,7 +1945,7 @@ $glpi_plugin_rp_cridetails = $DB->doQuery("SELECT * FROM `glpi_plugin_rp_crideta
                 $input = ['tickets_id'      => $Ticket_id,
                         'users_id'        => Session::getLoginUserID(),
                         'users_id_tech'   => Session::getLoginUserID(),
-                        'content'         => addslashes($content),
+                        'content'         => pluginRpMaskSessionPassword($content),
                         'state'           => 1,
                         'actiontime'      => 300,
                         'is_private'      => 0];
@@ -2329,7 +2336,7 @@ if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $base   = rtrim($_SERVER['CONTEXT_PREFIX'] ?? '', '/');   // ex: "/glpi" ou "/glpi_beta" ou ""
-    $WebUrl = $scheme.'://'.$host.$base;  // ex: "https://jr.zerobug-57.fr/glpi_beta"
+    $WebUrl = $scheme.'://'.$host.$base;  // ex: "https://glpi.exemple.fr/glpi"
 
     // --- Libellés selon le formulaire ---
     $RapportTypeTitel = '';

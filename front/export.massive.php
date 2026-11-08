@@ -570,7 +570,7 @@ foreach ($tab_id as $key => $id) {
     /*if (empty($PHONE)) $PHONE = "-";
     if (empty($EMAIL)) $EMAIL = "-";*/
     $parts = explode('>', $SOCIETY);
-    $clientName = trim(end($parts)); // Résultat : "JCD"
+    $clientName = trim(end($parts)); // Résultat : le dernier niveau de l'entité
     
     // Position à gauche pour le numéro de ticket
     $pdf->SetFont('Arial', 'B', 11); // B pour gras
@@ -917,9 +917,9 @@ foreach ($tab_id as $key => $id) {
          // update document
          $AddValue = "false";
          $input = ['id'          => $glpi_plugin_rp_cridetails_MultiDoc->id_documents,
-                  'name'        => addslashes('PDF : Fiche - ' . str_replace("?", "°", $glpi_tickets->name)),
-                  'filename'    => addslashes($FileName),
-                  'filepath'    => addslashes($FilePath),
+                  'name'        => 'PDF : Fiche - ' . str_replace("?", "°", $glpi_tickets->name),
+                  'filename'    => $FileName,
+                  'filepath'    => $FilePath,
                   'users_id'    => Session::getLoginUserID(),
                   'entities_id' => $ticket_entities->entities_id,
                   'is_recursive'=> 1];
@@ -937,9 +937,9 @@ foreach ($tab_id as $key => $id) {
             pluginRpFixDocumentFile((int)$NewDoc, $FilePath);
          }
       }else{
-         $input = ['name'        => addslashes('PDF : Fiche - ' . str_replace("?", "°", $glpi_tickets->name)),
-                  'filename'    => addslashes($FileName),
-                  'filepath'    => addslashes($FilePath),
+         $input = ['name'        => 'PDF : Fiche - ' . str_replace("?", "°", $glpi_tickets->name),
+                  'filename'    => $FileName,
+                  'filepath'    => $FilePath,
                   'mime'        => 'application/pdf',
                   'users_id'    => Session::getLoginUserID(),
                   'entities_id' => $ticket_entities->entities_id,

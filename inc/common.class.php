@@ -268,9 +268,9 @@ class PluginRpCommon extends CommonGLPI {
       // Fermez le fichier zip
       $zip->close();
 
-      $input = ['name'        => addslashes('Rapport PDF : Export massif du - ' . date("Y-m-d à H:i:s")),
-                'filename'    => addslashes($FileName),
-                'filepath'    => addslashes($RelPath . $FileName),
+      $input = ['name'        => 'Rapport PDF : Export massif du - ' . date("Y-m-d à H:i:s"),
+                'filename'    => $FileName,
+                'filepath'    => $RelPath . $FileName,
                 'mime'        => 'application/zip',
                 'users_id'    => Session::getLoginUserID(),
                 //'entities_id' => $ticket_entities->entities_id,
