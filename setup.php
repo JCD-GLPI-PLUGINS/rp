@@ -141,6 +141,26 @@ if (!function_exists('pluginRpDocumentSharedWithBl')) {
    }
 }
 
+/**
+ * Contenu de la fiche de prise en charge tel qu'il est recopié dans la tâche du ticket : le mot de passe de session
+ * saisi par le technicien y est remplacé par une mention. La tâche est publique (visible du demandeur, reprise par
+ * les notifications de nouvelle tâche) ; le mot de passe ne figure que sur la fiche PDF signée, le reçu du client.
+ *
+ * @param string $content contenu de la fiche (HTML encodé, tel qu'écrit dans le PDF)
+ * @return string
+ */
+if (!function_exists('pluginRpMaskSessionPassword')) {
+   function pluginRpMaskSessionPassword(string $content): string {
+      return (string)preg_replace_callback(
+         '#(4\) Mot de passe : (?:</strong>|&\#60;/strong&\#62;))(.*?)(</div>|&\#60;/div&\#62;)#s',
+         static function (array $m): string {
+            return $m[1] . (trim($m[2]) === '' ? $m[2] : '(renseigné, voir la fiche PDF signée)') . $m[3];
+         },
+         $content
+      );
+   }
+}
+
 $plugin = new Plugin();
 if ($plugin->isInstalled('rp') && $plugin->isActivated('rp')) {
    if (!isset($_SESSION['alert_displayedRP']) && isset($_SESSION['glpiID'])) {
@@ -392,7 +412,7 @@ function plugin_version_rp() {
       'name'           => __('Rapport', 'rp'),
       'version'        => PLUGIN_RP_VERSION,
       'author'         => "REINERT Joris",
-      'homepage'       => 'https://www.jcd-groupe.fr/',
+      'homepage'       => 'https://lrydark.github.io/rp/',
       'requirements'   => [
          'glpi' => [
             'min' => PLUGIN_RP_MIN_GLPI,

@@ -62,13 +62,13 @@ class PluginRpConfig extends CommonDBTM {
          echo "</td></tr>";
 
          // balises prise en charge
-            echo "<tr class='tab_bg_1'><td colspan='2'><button type='button' id='rp-tags-toggle' class='btn btn-link p-0 text-start text-decoration-none fw-bold'><span id='rp-tags-toggle-icon' class='me-1'>&uarr;</span>Balises prisent en charge :</button></td></tr>";
+            echo "<tr class='tab_bg_1'><td colspan='2'><button type='button' id='rp-tags-toggle' class='btn btn-link p-0 text-start text-decoration-none fw-bold'><span id='rp-tags-toggle-icon' class='me-1'>&uarr;</span>Balises prises en charge :</button></td></tr>";
             echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##document.weblink##  </td><td> Document : Lien web (PDF) </td></tr>";
             echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td>  ##ticket.id##  </td><td> ticket : ID </td></tr>";
             echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.url##   </td><td> ticket : URL </td></tr>";
             echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.creationdate##  </td><td> ticket : Date d'ouverture </td></tr>";
             echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.closedate##  </td><td> ticket : Date de clôture </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##task.time##  </td><td> Tâche  : Durée des taches séléctioné pour le rapport </td></tr>";
+            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##task.time##  </td><td> Tâche  : Durée des tâches sélectionnées pour le rapport </td></tr>";
             echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.description##  </td><td> Ticket : Description </td></tr>";
             echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.entity.address##   </td><td> Entité (Adresse) </td></tr>";
             echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.entity##  </td><td> Entité (Nom complet) </td></tr>";
@@ -144,7 +144,7 @@ class PluginRpConfig extends CommonDBTM {
          }else{
             $DB->doQuery("UPDATE glpi_plugin_rp_configs SET multi_display = 0 WHERE id = 1");
          }
-            echo "<tr class='tab_bg_1 center'><td colspan='2'><span style=\"font-weight:bold; color:red\">" . __("Attention : si vous interdisez l'enregistrement de plusieurs rapport, cela écrasera le dernier rapport généré pour le remplacer.", 'rp') . "</span></td></tr>";
+            echo "<tr class='tab_bg_1 center'><td colspan='2'><span style=\"font-weight:bold; color:red\">" . __("Attention : si vous interdisez l'enregistrement de plusieurs rapports, chaque nouveau rapport remplace le dernier généré.", 'rp') . "</span></td></tr>";
 
       $closeCard();
       $openCard(__('Options de génération du PDF', 'rp'));
@@ -162,45 +162,45 @@ class PluginRpConfig extends CommonDBTM {
          Dropdown::showYesNo("DisplayPdfEnd", $this->fields["DisplayPdfEnd"] ?? 1);
          echo "</td></tr>";
 
-         echo "<tr class='tab_bg_1 top'><td>" . __("L'affichage des images pour les tâches sont cochés par défaut", 'rp') . "</td>";
+         echo "<tr class='tab_bg_1 top'><td>" . __("Les images des tâches sont cochées par défaut", 'rp') . "</td>";
          echo "<td>";
          Dropdown::showYesNo("ImgTasks", $this->fields["ImgTasks"]); // bouton d'affchage des tâches et suivis publics uniquement
          echo "</td></tr>";
 
-         echo "<tr class='tab_bg_1 top'><td>" . __("L'affichage des images pour les suivis sont cochés par défaut", 'rp') . "</td>";
+         echo "<tr class='tab_bg_1 top'><td>" . __("Les images des suivis sont cochées par défaut", 'rp') . "</td>";
          echo "<td>";
-         Dropdown::showYesNo("ImgSuivis", $this->fields["ImgSuivis"]); // bouton affichage de la séléction des tâches et suivis
+         Dropdown::showYesNo("ImgSuivis", $this->fields["ImgSuivis"]); // bouton affichage de la sélection des tâches et suivis
          echo "</td></tr>";
 
-         echo "<tr class='tab_bg_1 top'><td>" . __("Désactiver la date de création dans l'entête du PDF", 'rp') . "</td>";
+         echo "<tr class='tab_bg_1 top'><td>" . __("Désactiver la date de création dans l'en-tête du PDF", 'rp') . "</td>";
          echo "<td>";
          Dropdown::showYesNo("date", $this->fields["date"]); // bouton d'affchage de la date dans le pdf
          echo "</td></tr>";
 
-         echo "<tr class='tab_bg_1 top'><td>" . __('Seul les tâches et suivis publics sont visible lors de la génération', 'rp') . "</td>";
+         echo "<tr class='tab_bg_1 top'><td>" . __('Seuls les tâches et suivis publics sont visibles lors de la génération', 'rp') . "</td>";
          echo "<td>";
          Dropdown::showYesNo("use_publictask", $this->fields["use_publictask"]); // bouton d'affchage des tâches et suivis publics uniquement
          echo "</td></tr>";
 
-         echo "<tr class='tab_bg_1 top'><td>" . __('Permettre la séléction des tâches et suivis avant la génération', 'rp') . "</td>";
+         echo "<tr class='tab_bg_1 top'><td>" . __('Permettre la sélection des tâches et suivis avant la génération', 'rp') . "</td>";
          echo "<td>";
-         Dropdown::showYesNo("choice", $this->fields["choice"]); // bouton affichage de la séléction des tâches et suivis
+         Dropdown::showYesNo("choice", $this->fields["choice"]); // bouton affichage de la sélection des tâches et suivis
          echo "</td></tr>";
 
-         echo "<tr class='tab_bg_1 top'><td>" . __("Mettre à jour les tâches/suivis/description modifiées depuis le modal lors de la génération", 'rp') . "</td>";
+         echo "<tr class='tab_bg_1 top'><td>" . __("Mettre à jour les tâches, suivis et description modifiés dans la fenêtre lors de la génération", 'rp') . "</td>";
          echo "<td>";
          Dropdown::showYesNo("update_task_on_generate", $this->fields["update_task_on_generate"] ?? 0);
          echo "</td></tr>";
 
          //taches 
          if ($this->fields["choice"] == 1){
-            echo "<tr class='tab_bg_1 top'><td>" . __("Les tâches publics sont cochés par défaut", 'rp') . "</td>";
+            echo "<tr class='tab_bg_1 top'><td>" . __("Les tâches publiques sont cochées par défaut", 'rp') . "</td>";
             echo "<td>";
             Dropdown::showYesNo("check_public_task", $this->fields["check_public_task"]);
             echo "</td></tr>";
       
             if ($this->fields["use_publictask"] == 0){
-               echo "<tr class='tab_bg_1 top'><td>" . __("Les tâches privés sont cochés par défaut", 'rp') . "</td>";
+               echo "<tr class='tab_bg_1 top'><td>" . __("Les tâches privées sont cochées par défaut", 'rp') . "</td>";
                echo "<td>";
                Dropdown::showYesNo("check_private_task", $this->fields["check_private_task"]);
                echo "</td></tr>";
@@ -209,7 +209,7 @@ class PluginRpConfig extends CommonDBTM {
                $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_private_task = 0 WHERE id = 1"); // update si tâches et suivis publics visible = non
             }
          }else{
-            $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_public_task = 0, check_private = 0 WHERE id = 1"); // update si Permettre la séléction des tâches et suivis = non
+            $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_public_task = 0, check_private_task = 0 WHERE id = 1"); // update si Permettre la sélection des tâches et suivis = non
          }
 
          //suivis
@@ -229,13 +229,13 @@ class PluginRpConfig extends CommonDBTM {
                $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_private_suivi = 0 WHERE id = 1"); // update si tâches et suivis publics visible = non
             }
          }else{
-            $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_public_suivi = 0, check_private = 0 WHERE id = 1"); // update si Permettre la séléction des tâches et suivis = non
+            $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_public_suivi = 0, check_private_suivi = 0 WHERE id = 1"); // update si Permettre la sélection des tâches et suivis = non
          }
 
       $closeCard();
-      $openCard(__('Options de génération du PDF Massives Actions', 'rp'));
+      $openCard(__('Options de génération du PDF par action massive', 'rp'));
 
-         echo "<tr class='tab_bg_1 top'><td>" . __('Seul les tâches et suivis publics sont visible lors de la génération des PDF avec massives actions', 'rp') . "</td>";
+         echo "<tr class='tab_bg_1 top'><td>" . __('Seuls les tâches et suivis publics sont visibles dans les PDF générés par action massive', 'rp') . "</td>";
          echo "<td>";
          Dropdown::showYesNo("use_publictask_massaction", $this->fields["use_publictask_massaction"]); // bouton d'affchage des tâches et suivis publics uniquement
          echo "</td></tr>";
@@ -328,7 +328,7 @@ class PluginRpConfig extends CommonDBTM {
       $closeCard();
       $openCard(__("Options d'envoi par mail", 'rp'));
 
-         echo "<tr class='tab_bg_1 top'><td>" . __("Possiblité d'envoyer par email le PDF", 'rp') . "</td>"; // bouton fonctionnalité envoie mail
+         echo "<tr class='tab_bg_1 top'><td>" . __("Possibilité d'envoyer le PDF par e-mail", 'rp') . "</td>"; // bouton fonctionnalité envoie mail
          echo "<td>";
          Dropdown::showYesNo("email", $this->fields["email"]);
          echo "</td></tr>";
@@ -424,21 +424,21 @@ class PluginRpConfig extends CommonDBTM {
                                                 'min'   => 1,
                                                 'max'   => 60,
                                                 'step'  => 1]);
-         echo " dpi </td></tr>";
+         echo " mm </td></tr>";
          echo "<tr class='tab_bg_1 top'><td>" . __('Marge au dessus du logo', 'rp') . "</td>";
          echo "<td>";
          Dropdown::showNumber("margin_top", ['value' => $this->fields["margin_top"], // bouton configuration de la marge au dessus
                                                 'min'   => 1,
                                                 'max'   => 60,
                                                 'step'  => 1]);
-         echo " dpi </td></tr>";
+         echo " mm </td></tr>";
          echo "<tr class='tab_bg_1 top'><td>" . __('Taille du logo', 'rp') . "</td>";
          echo "<td>";
          Dropdown::showNumber("cut", ['value' => $this->fields["cut"], // bouton configuration de la taille du logo
                                                 'min'   => 1,
                                                 'max'   => 60,
                                                 'step'  => 1]);
-         echo " dpi </td></tr>";
+         echo " mm </td></tr>";
 
       $closeCard();
 
@@ -454,7 +454,7 @@ class PluginRpConfig extends CommonDBTM {
          }
          echo "<a class='btn btn-outline-primary btn-sm' target='_blank' rel='noopener' href='" . Html::entities_deep($api_rootdoc . "/plugins/rp/front/api_docs.php") . "'>" . __('Voir doc API', 'rp') . "</a>";
          echo "</div>";
-         echo "<div class='form-text text-muted mt-2'>" . __('Compatible OAuth v2 (Bearer) et legacy (App-Token + user_token/session_token). En v2.2, utiliser un token utilisateur. L API RP sert a preparer/generer les PDF; la lecture detaillee du ticket se fait via l API GLPI.', 'rp') . "</div>";
+         echo "<div class='form-text text-muted mt-2'>" . __('Compatible OAuth v2 (Bearer) et legacy (App-Token + user_token/session_token). En v2.2, utiliser un token utilisateur. L\'API RP sert à préparer et générer les PDF ; la lecture détaillée du ticket se fait par l\'API de GLPI.', 'rp') . "</div>";
          echo "</td></tr>";
          $closeCard();
       }

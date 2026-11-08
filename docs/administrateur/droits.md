@@ -1,0 +1,73 @@
+---
+title: Droits par profil
+parent: Guide administrateur
+nav_order: 2
+---
+
+# Droits par profil
+
+**Où :** **Administration → Profils**, choisissez un profil, onglet du plugin.
+
+![Les droits du plugin dans un profil](../images/admin_droits.png)
+
+## Les droits, ligne par ligne
+
+| Ligne | Lecture | Mettre à jour | Créer | Purger |
+|---|---|---|---|---|
+| **Export massif Rapport PDF (action massive)** | | | Action **Rapport PDF** de la liste des tickets | |
+| **Configuration du plugin** | | Ouvrir et modifier la configuration | | |
+| **Fiche de prise en charge** | Voir la carte et ses documents | Régénérer (plusieurs fiches) | Générer une fiche | Supprimer définitivement (PDF et ligne) |
+| **Rapport d'intervention** | idem | idem | idem | idem |
+| **Rapport hotline** | idem | idem | idem | idem |
+| **Rapport d'atelier** | Voir la carte, et les rapports d'intervention qui concluent l'atelier | Régénérer | Générer ; ouvre aussi la production du rapport d'intervention qui conclut l'atelier | Supprimer définitivement |
+| **Interface mobile (QR code)** | Boutons de signature de la page mobile | | | |
+| **Partage du lien mobile depuis le ticket** | Champ *Lien mobile* du ticket et lien dans le message de création | | | |
+| **Liste des rapports (tableau)** | **Gestion → Rapport PDF** | Modifier une ligne (signataire, mail) | | Supprimer une ligne |
+| **Supervision des rapports en attente** | Compteurs *Ateliers sans rapport d'intervention* | | | |
+| **Boutons flottants** | Deux cases : *Bouton d'accueil (scanner / rechercher)* et *Bouton sur les tickets* | | | |
+| **Signature technicien** | Voir sa signature | La modifier | La créer | La supprimer |
+
+Sous la grille, l'écran rappelle le sens de chaque case.
+
+**Supervision des rapports en attente** est fermée par défaut, même pour le profil qui installe : elle montre les
+ateliers de toutes les entités visibles. Le droit de configurer le plugin l'ouvre aussi.
+
+Les deux colonnes *Bouton d'accueil* et *Bouton sur les tickets* ne servent qu'à la ligne **Boutons flottants** :
+GLPI affiche les libellés propres à une ligne comme des colonnes de la grille.
+
+## Droits conseillés
+
+| Profil | Ce qu'il lui faut |
+|---|---|
+| Technicien | Fiche, Rapport d'intervention, Rapport hotline : Lecture + Créer (+ Mettre à jour pour régénérer) ; Interface mobile ; Partage du lien mobile ; Boutons flottants ; Signature technicien |
+| Technicien d'atelier | Comme le technicien, plus **Rapport d'atelier** : Lecture + Créer |
+| Hotline | Rapport hotline : Lecture + Créer ; Liste des rapports : Lecture |
+| Responsable | Liste des rapports ; Supervision des rapports en attente ; Export massif |
+| Administrateur | Tout, dont Configuration du plugin et les droits Purger |
+
+## Accès individuels par utilisateur
+
+Pour ouvrir ou fermer une fonction à **quelques personnes** sans créer un profil de plus : **Configuration → onglet
+Rapport**, carte **Accès individuels par utilisateur**.
+
+![Accès individuels par utilisateur](../images/admin_config_signature.png)
+
+Pour chaque fonction (fiche, rapport d'intervention, hotline, atelier, interface mobile, partage du lien mobile), un
+**mode** et une liste d'utilisateurs :
+
+| Mode | Effet |
+|---|---|
+| **Droits du profil GLPI (par défaut)** | Rien ne change : le profil décide. |
+| **Autoriser les utilisateurs sélectionnés** | Les personnes listées ont accès, **même sans** le droit dans leur profil, à tous les niveaux (lecture, création, mise à jour, suppression). |
+| **Refuser les utilisateurs sélectionnés** | Les personnes listées **perdent** l'accès, même avec le droit dans leur profil. |
+
+Deux façons de s'en servir :
+
+- droit ouvert dans le profil + **Refuser** quelques personnes ;
+- droit fermé dans le profil + **Autoriser** quelques personnes, qui sont alors les seules à y accéder.
+
+Un profil **super-administrateur** (interface standard, droit « Profils » en mise à jour) n'est jamais concerné par ces
+règles, même s'il est listé : ses droits de profil font seuls foi. L'export massif et la supervision restent des droits
+de profil purs.
+
+La règle s'applique partout : boutons, onglet, page mobile, scanner, bouton flottant, API.

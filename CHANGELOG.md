@@ -2,6 +2,30 @@
 
 ## 3.3.3 — 2026-11-02
 
+### Republication du 08/11/2026 (même numéro de version)
+
+Copier les fichiers suffit : aucune modification de base.
+
+- **Fiche de prise en charge** : le PDF et la tâche du ticket affichaient les balises HTML en toutes lettres
+  (`<h1>`, `<div><strong>`…). La fiche est écrite en vrai HTML, valeurs échappées ; accents rétablis (« matériel »,
+  « série », « Modèle ») et accessoires listés (« Sacoche, Alimentation »).
+- **Mot de passe de session** : il reste sur la fiche PDF signée, mais n'est plus recopié dans la tâche du ticket,
+  qui est publique (visible du demandeur, reprise par les notifications) : elle indique « (renseigné, voir la fiche
+  PDF signée) ». Les tâches déjà créées ne changent pas.
+- **Barres obliques** : plus de `l\'accueil` dans le nom des documents créés (fiches, rapports, export massif), ni dans
+  les tâches, suivis et description réécrits depuis la fenêtre de génération.
+- **Configuration** : la page s'arrêtait sur « Une erreur est survenue » dès que « Permettre la sélection des tâches
+  et suivis avant la génération » valait Non (colonne inexistante dans la requête). Coquilles des libellés corrigées ; marges et taille du logo
+  exprimées en millimètres (« dpi » avant).
+- **Droits du profil** : l'aide situait la liste des rapports dans le menu Outils ; elle est dans
+  *Gestion › Rapport PDF*.
+- **Nom du client prérempli** : sur une seule ligne quand le commentaire de l'entité en compte plusieurs (les mots se
+  collaient).
+- **Installation neuve** : pied de page vide par défaut ; il recevait l'adresse et le téléphone d'une société.
+- Le lien du plugin (Configuration → Plugins) mène à sa documentation.
+- **Documentation** : https://lrydark.github.io/rp/ (guides utilisateur, administrateur et développeur).
+- CI : les règles ci-dessus sont vérifiées sur un vrai GLPI (`.github/ci/test_regles.php`).
+
 **Après la mise à jour : cliquer « Mettre à jour » dans Configuration → Plugins.**
 
 - Rapport (fiche de prise en charge) : plus d'avertissements « Undefined array key "model" / "idsession" /

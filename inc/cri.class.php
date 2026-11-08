@@ -117,7 +117,7 @@ class PluginRpCri extends CommonDBTM {
          }
          $serialnumber = $resultclient->serial_number;
       }else{
-         $society = $result->comment;
+         $society = trim(preg_replace('/\s*\R\s*/u', ' ', (string)$result->comment));
          if(empty($society)){
             $society = $result->completename;
          }
@@ -598,7 +598,7 @@ class PluginRpCri extends CommonDBTM {
                         echo '<label for="keyboard">Clavier</label>';
                      echo '</div>';
                      echo '<div class="checkbox-group">';
-                        echo '<input type="checkbox" name="bag" value="Sachoche / " id="bag">';
+                        echo '<input type="checkbox" name="bag" value="Sacoche / " id="bag">';
                         echo '<label for="bag">Sacoche</label>';
                      echo '</div>';
                      echo '<div class="checkbox-group">';

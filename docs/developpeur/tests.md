@@ -1,0 +1,54 @@
+---
+title: Tests et CI
+parent: Documentation développeur
+nav_order: 3
+---
+
+# Tests et CI
+
+Le workflow `.github/workflows/ci.yml` tourne à chaque poussée sur la branche (`GLPI_11` ou `GLPI_12`), sur les
+demandes de fusion, et à la demande (*workflow_dispatch*).
+
+| Tâche | Ce qu'elle vérifie |
+|---|---|
+| **Syntaxe** | `php -l` sur chaque fichier, PHP 8.2 à 8.5 (GLPI 11) ou 8.3 à 8.5 (GLPI 12). |
+| **GLPI — installation** | Vrai GLPI (11.0.12 ou 12.0.1) sur MariaDB, plugin installé et activé. |
+| **GLPI — mise à jour** | Même chose en partant de la dernière release de la branche, puis `plugin:install --force`. |
+| **Chargement des classes** | `.github/ci/load_classes.php` : chaque classe chargée contre le code de GLPI. |
+| **Parcours des pages** | `.github/ci/smoke.py` : pages et onglets de GLPI (ticket, configuration, profil, préférences…) et pages du plugin ; échoue sur une erreur 500 ou une ligne nouvelle dans `php-errors.log`. |
+| **Règles du plugin** | `.github/ci/test_regles.php` (ci-dessous). |
+| **Failles des dépendances** | `composer audit` ; non bloquant. |
+
+## Le test des règles
+
+`php .github/ci/test_regles.php <dossier GLPI>` démarre le noyau de GLPI et vérifie :
+
+| Règle | Contrôle |
+|---|---|
+| Configuration | Chaque requête écrite en dur dans l'écran de configuration ne cite que des colonnes existantes, et passe réellement sur la base. |
+| Installation neuve | Pas de coordonnées de société dans le pied de page par défaut. |
+| Nom du client prérempli | Le commentaire de l'entité est ramené sur une ligne. |
+| Mot de passe de session | Absent de la tâche du ticket (format actuel et ancien format), présent sur la fiche ; création et mise à jour de la tâche passent par le masquage. |
+| Fiche en vrai HTML | Plus de balises encodées ; valeurs échappées. |
+| Écritures dans GLPI | Aucun `addslashes()` dans le générateur, l'export massif et l'archive ZIP. |
+| Libellés et code | Plus de coquilles connues dans la configuration ; aucune adresse de serveur interne dans le code. |
+
+La génération des PDF n'a pas de test automatique : elle se vérifie en produisant chaque document sur le GLPI 12 de
+test (tickets fictifs MAIRIEEXEMPLE et CABINETDEMO : fiche, atelier avec QR code, signature sur téléphone, hotline,
+export massif) avant toute mise en production, puis en comparant le journal `php-errors.log` avant et après.
+
+## Avant de pousser
+
+- `php -l` sur les fichiers touchés et `node --check public/js/*.js` ;
+- fins de ligne : `inc/cri.class.php` est en CRLF dans la copie de travail, les autres en LF ; modifier en gardant la
+  fin de ligne de chaque fichier, et contrôler avec `git ls-files --eol` ;
+- appliquer d'abord sur `GLPI_12`, puis sur `GLPI_11` : les deux branches reçoivent les mêmes corrections ;
+- monter `PLUGIN_RP_ASSETS_REV` si un fichier de `public/js` ou `public/css` change.
+
+## Publier une version
+
+1. Monter `PLUGIN_RP_VERSION` dans `setup.php` et écrire la section du `CHANGELOG.md`.
+2. Si la base change : ajouter le script de migration dans `install/` et son appel dans `hook.php`, garder la mise à
+   jour rejouable.
+3. Pousser sur la branche, attendre la CI verte, puis créer la release (`rp-GLPI_11-x.y.z` ou la série GLPI 12) avec
+   l'archive du dossier `rp`.

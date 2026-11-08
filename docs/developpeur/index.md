@@ -1,0 +1,45 @@
+---
+title: Documentation développeur
+nav_order: 4
+has_children: true
+permalink: /developpeur/
+---
+
+# Documentation développeur
+
+Pour qui reprend le code du plugin. Clé technique : `rp` (dossier, tables, droits) ; nom affiché : « Rapport » ;
+onglet du ticket : « Rapport / Prise en charge » ; menus : *Gestion → Rapport PDF* et *Outils → Signature*.
+
+| Page | Contenu |
+|---|---|
+| [Architecture](architecture.md) | Fichiers, classes, crochets GLPI, flux de génération (schémas), étape suivante, accès |
+| [Données](donnees.md) | Tables, dossiers de fichiers, configuration, droits |
+| [Tests et CI](tests.md) | Ce que vérifie la CI, le test des règles, publier une version |
+
+Le `README.md` du dépôt présente le plugin ; le `CHANGELOG.md` garde l'historique et les notes de conception de
+chaque version.
+
+## En bref
+
+- Un **document** est un PDF produit par `front/cripdf.form.php`, rangé comme document GLPI du ticket, et décrit par
+  une ligne de `glpi_plugin_rp_cridetails` (`type` : 0 fiche, 1 rapport d'intervention, 2 hotline, 3 atelier).
+- Toutes les portes (onglet, bandeau, bouton flottant, scanner, page mobile) ouvrent la **même fenêtre**, chargée par
+  `ajax/cri.php` ; elle poste vers le même générateur. L'API (`public/api/*.php`) rejoue ce générateur avec la session
+  de l'utilisateur.
+- L'**étape suivante** est calculée à un seul endroit, `PluginRpTicketActions::build()`, pour l'onglet, le bouton
+  flottant et le scanner.
+- Les **droits** passent par `PluginRpAccess::canUse()` : droit de profil, corrigé par les règles individuelles
+  (*Autoriser* / *Refuser*), jamais appliquées à un super-administrateur.
+- Avec le plugin **Gestion**, le rapport et les bons de livraison se signent ensemble ; chaque plugin fonctionne seul
+  et n'interroge les tables de l'autre que si elles existent.
+
+## Deux branches, deux versions de GLPI
+
+| Branche | GLPI | Version | Particularités |
+|---|---|---|---|
+| `GLPI_11` | 11.0.x | 3.3.x | Branche par défaut ; ce site est publié depuis son dossier `docs/`. Jetons CSRF (`ajax/csrf.php`, en-tête `X-Glpi-Csrf-Token` pour le rejeu hors ligne) ; API de GLPI v2.2 (`/api.php/v2.2/token`). |
+| `GLPI_12` | 12.0.x | 3.4.x | Propriétés typées (`static string $rightname`…) ; pas de jeton CSRF (contrôle `Sec-Fetch-Site` / `Origin`), `ajax/csrf.php` supprimé ; API retirées par GLPI 12 remplacées (`Plugin::getWebDir()`, `Html::entities_deep()`, `Toolbox::sendFile()`, `Sanitizer`…) ; API v3 (`/api.php/v3.0/token`), session temporaire pour `ticket_prepare` ; taille des documents renseignée. |
+
+Toute correction se fait sur les **deux** branches. La révision des fichiers JS/CSS (`PLUGIN_RP_ASSETS_REV` dans
+`setup.php`) est montée à chaque modification d'un fichier de `public/js` ou `public/css` : elle force les navigateurs à
+recharger le fichier sans changer la version du plugin.

@@ -1,0 +1,69 @@
+---
+title: API et applications
+parent: Guide administrateur
+nav_order: 4
+---
+
+# API et applications
+
+Une application (mobile, tablette, outil maison) peut produire et faire signer les documents de RP sans passer par
+l'interface de GLPI. Elle appelle trois points d'entrée du plugin ; la lecture détaillée du ticket se fait, elle, par
+l'API de GLPI.
+
+La documentation complète, avec des exemples prêts à copier, est dans GLPI : **Configuration → onglet Rapport / Prise
+en charge**, carte *API application tierce*, bouton **Voir doc API**.
+
+## Les points d'entrée
+
+| Adresse | Méthode | Rôle |
+|---|---|---|
+| `/plugins/rp/api/ticket_prepare.php` | GET (ou POST JSON) | Prépare un document : titre, description, entité, tâches et suivis, mail du client, derniers documents. |
+| `/plugins/rp/api/ticket_generate.php` | POST JSON | Produit le document (avec la signature quand il en faut une) par le même générateur que l'interface. |
+| `/plugins/rp/api/ticket_sign.php` | POST JSON | Signature : `mode` `report` (rapport seul), `both` (rapport + bons de livraison par le plugin Gestion), `auto` (le meilleur chemin disponible). |
+
+Les fichiers sont dans `plugins/rp/public/api/`.
+
+## Authentification
+
+L'application s'authentifie comme un utilisateur GLPI ; elle n'a pas plus de droits que lui (droits de profil et
+accès individuels du plugin).
+
+| GLPI | Jeton moderne | Jeton historique |
+|---|---|---|
+| GLPI 11 | OAuth 2 (`Authorization: Bearer …`), jeton obtenu sur `/api.php/v2.2/token` | `App-Token` + `user_token` ou `Session-Token` |
+| GLPI 12 | OAuth 2 (`Authorization: Bearer …`), jeton obtenu sur `/api.php/v3.0/token` | `App-Token` + `user_token` ou `Session-Token` |
+
+Les pastilles *API High-Level active* et *API legacy active* de la carte disent si l'API correspondante est ouverte
+dans **Configuration → Générale → API**.
+
+## Types de documents
+
+| `document_type` | Document |
+|---|---|
+| `intervention_report` | Rapport d'intervention (valeur par défaut) |
+| `charge_sheet` | Fiche de prise en charge |
+| `hotline_report` | Rapport hotline |
+| `preparation_report` | Rapport d'atelier |
+
+Champs principaux de `ticket_generate` : `ticket_id`, `document_type`, `signature` (image PNG en *data URL*),
+`signer_name`, `signer_email`, `users_id_tech`, `task_ids`, `followup_ids`, `include_followups`, `description`.
+
+Erreurs les plus fréquentes : `missing_ticket_id`, `invalid_document_type`, `ticket_not_found`.
+
+## Exemple
+
+```bash
+# Préparer un rapport d'intervention
+curl -X GET "https://glpi.exemple.fr/plugins/rp/api/ticket_prepare.php?ticket_id=40&document_type=intervention_report&include_tasks=1" \
+  -H "Authorization: Bearer <jeton>" -H "Accept: application/json"
+
+# Le produire avec la signature du client
+curl -X POST "https://glpi.exemple.fr/plugins/rp/api/ticket_generate.php" \
+  -H "Authorization: Bearer <jeton>" -H "Content-Type: application/json" \
+  -d '{"ticket_id":40,"document_type":"intervention_report","signer_name":"Claire Exemple","signature":"data:image/png;base64,..."}'
+```
+
+Une application qui renvoie une requête après une coupure réseau doit d'abord vérifier, avec `ticket_prepare`
+(`last_documents`), que le document n'a pas déjà été produit : l'API ne reconnaît pas d'elle-même un second envoi de la
+même signature. La file d'attente hors ligne de l'interface web, elle, le fait (voir le guide utilisateur, *Sur le
+téléphone*).
