@@ -103,13 +103,14 @@ foreach (['prisent en charge', 'séléction', 'Possiblité', 'tâches publics', 
     $check("libellés : plus de « $typo »", !str_contains($config, $typo));
 }
 $internal = [];
+$needle = 'zero' . 'bug'; // en deux morceaux : le test ne doit pas se trouver lui-même
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($plugin, FilesystemIterator::SKIP_DOTS));
 foreach ($it as $file) {
     $path = $file->getPathname();
-    if (preg_match('#[\\\\/](vendor|\.git)[\\\\/]#', $path) || !preg_match('/\.(php|js|twig|css)$/', $path)) {
+    if (preg_match('#[\\\\/](vendor|\.git|\.github)[\\\\/]#', $path) || !preg_match('/\.(php|js|twig|css)$/', $path)) {
         continue;
     }
-    if (str_contains((string) file_get_contents($path), 'zerobug')) {
+    if (str_contains((string) file_get_contents($path), $needle)) {
         $internal[] = substr($path, strlen($plugin) + 1);
     }
 }
