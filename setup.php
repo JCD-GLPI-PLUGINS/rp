@@ -412,7 +412,7 @@ function plugin_version_rp() {
       'name'           => __('Rapport', 'rp'),
       'version'        => PLUGIN_RP_VERSION,
       'author'         => "REINERT Joris",
-      'homepage'       => 'https://lrydark.github.io/rp/',
+      'homepage'       => 'https://glpi-jcd.github.io/rp/',
       'requirements'   => [
          'glpi' => [
             'min' => PLUGIN_RP_MIN_GLPI,
