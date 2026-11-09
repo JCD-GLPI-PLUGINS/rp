@@ -30,6 +30,7 @@ demandes de fusion, et à la demande (*workflow_dispatch*).
 | Nom du client prérempli | Le commentaire de l'entité est ramené sur une ligne. |
 | Mot de passe de session | Absent de la tâche du ticket (format actuel et ancien format), présent sur la fiche ; création et mise à jour de la tâche passent par le masquage. |
 | Fiche en vrai HTML | Plus de balises encodées ; valeurs échappées. |
+| Personne en charge du matériel | Lue dans le texte du ticket : lignes « Nom » / « Prénom » de l'app Technicien, « Contact : … », « Utilisateur : … » ; jamais un libellé pris pour un nom. |
 | Écritures dans GLPI | Aucun `addslashes()` dans le générateur, l'export massif et l'archive ZIP. |
 | Libellés et code | Plus de coquilles connues dans la configuration ; aucune adresse de serveur interne dans le code. |
 

@@ -23,7 +23,9 @@ avez reçu, dans quel état, avec quels accessoires, et ce que le client autoris
 - **Informations PC** : le **numéro de série** (obligatoire) et la **marque / le modèle**. Ils sont déjà remplis
   quand le plugin les trouve : matériel associé au ticket, réponses du formulaire qui a créé le ticket, ou texte du
   ticket (« S/N », « N° série »…). Vérifiez-les.
-- **Personne en charge du matériel** : qui vous confie le matériel, et comment le joindre.
+- **Personne en charge du matériel** : qui vous confie le matériel, et comment le joindre. Déjà remplie quand le
+  ticket l'indique (« Contact : … », ou les lignes « Nom » et « Prénom » d'un ticket créé par l'app Technicien),
+  sinon d'après le demandeur du ticket s'il n'est pas vous. Vérifiez-la.
 - **Utilisateur différent** : cochez si la personne qui utilise le matériel n'est pas celle qui le dépose ; deux champs
   de plus s'affichent pour elle.
 
