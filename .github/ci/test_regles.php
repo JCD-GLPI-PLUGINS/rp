@@ -8,6 +8,7 @@
  *  - nom du client prérempli depuis le commentaire de l'entité : les retours à la ligne deviennent des espaces ;
  *  - fiche de prise en charge : le mot de passe de session reste sur le PDF signé, jamais dans la tâche publique ;
  *  - fiche de prise en charge en vrai HTML : plus de balises en toutes lettres dans le PDF ni dans la tâche ;
+ *  - personne en charge du matériel lue dans le texte du ticket (dont celui de l'app Technicien) ;
  *  - aucune écriture dans GLPI passée par addslashes() (barres obliques visibles : « l'accueil »).
  *  - libellés de la configuration sans coquilles ; aucune adresse de serveur interne dans le code.
  *
@@ -91,6 +92,35 @@ $check('fiche : création et mise à jour de la tâche masquent le mot de passe'
 $check('fiche : plus de balises encodées dans son contenu', !str_contains($pdfform, '&#60;h1&#62;Prise en charge'));
 $check('fiche : vraies balises, valeurs échappées', str_contains($pdfform, '"<h1>Prise en charge du matériel le "')
     && str_contains($pdfform, "htmlspecialchars(trim((string)\$value), ENT_QUOTES, 'UTF-8')"));
+
+// --- Personne en charge du matériel lue dans le texte du ticket ------------------------------------------------
+// L'app Technicien écrit « Contact: » puis « Nom: » et « Prénom: » à la ligne : le libellé « Nom » était pris pour le
+// nom. Les autres écritures doivent donner le même résultat qu'avant.
+if (!class_exists('PluginRpTicketInfo')) {
+    include_once "$plugin/inc/ticketinfo.class.php";
+}
+$fill = new ReflectionMethod('PluginRpTicketInfo', 'fillFromText');
+$contacts = [
+    'app Technicien'        => ["Demande:\nEcran noir\n\nContact:\nNom: Martin\nPrénom: Claire\nTéléphone: 06 00 00 00 01"
+                                . "\n\nConnexion:\nUtilisateur: cmartin\nMot de passe: -", 'Claire Martin'],
+    'app Technicien (HTML)' => ['<p>Contact:</p><p>Nom: Petit</p><p>Prénom: Lucie</p>', 'Lucie Petit'],
+    'contact sur la ligne'  => ["Contact : Jean Dupont\nTél : 06 11 22 33 44", 'Jean Dupont'],
+    'contact à la ligne'    => ["Contact :\nSophie Bernard\n03 87 11 22 33", 'Sophie Bernard'],
+    'utilisateur'           => ["Bonjour,\nUtilisateur: Paul Durand\nPC portable HS", 'Paul Durand'],
+    'sans contact'          => ['Le PC ne démarre plus.', ''],
+];
+foreach ($contacts as $label => [$content, $expected]) {
+    $now = date('Y-m-d H:i:s');
+    $DB->insert('glpi_tickets', ['name' => 'Test CI', 'content' => $content, 'entities_id' => 0, 'date' => $now,
+                                 'date_creation' => $now, 'date_mod' => $now, 'status' => 1]);
+    $tid  = (int) $DB->insertId();
+    $info = ['serial' => '', 'marque' => '', 'modele' => '', 'materiel' => '', 'contact_name' => '',
+             'contact_coord' => '', 'email' => '', 'phone' => ''];
+    $args = [$tid, &$info];
+    $fill->invokeArgs(null, $args);
+    $DB->delete('glpi_tickets', ['id' => $tid]);
+    $check("fiche : personne en charge (« $label »)", $info['contact_name'] === $expected, $info['contact_name']);
+}
 
 // --- Écritures dans GLPI : pas d'addslashes (GLPI 11 et 12 échappent eux-mêmes ; sinon « l\'accueil ») ----------
 foreach (['front/cripdf.form.php', 'front/export.massive.php', 'inc/common.class.php'] as $rel) {
