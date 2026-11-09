@@ -333,15 +333,40 @@ class PluginRpTicketInfo {
        * la fiche de prise en charge se retrouvait à son nom au lieu de celui du
        * client. Ce qui est écrit dans la demande fait foi.
        */
+      /*
+       * Lignes « Nom: … » et « Prénom: … » (les deux), comme les écrit l'app
+       * Technicien sous « Contact: ». Lues en premier : le motif général
+       * ci-dessous prenait le libellé « Nom » de la ligne suivante, ou
+       * l'identifiant de session du PC (« Utilisateur: »).
+       */
+      if ($info['contact_name'] === '') {
+         $last  = preg_match('/^[ \t]*nom[ \t]*:[ \t]*(\S[^\r\n]*)$/imu', $blob, $m) ? trim($m[1]) : '';
+         $first = preg_match('/^[ \t]*pr[ée]nom[ \t]*:[ \t]*(\S[^\r\n]*)$/imu', $blob, $m) ? trim($m[1]) : '';
+         $full  = trim($first . ' ' . $last);
+         if ($last !== '' && $first !== '' && mb_strlen($full) >= 3) {
+            self::setIfEmpty($info, 'contact_name', $full);
+         }
+      }
+
       if ($info['contact_name'] === '') {
          $name_pattern = '/(?:contact|responsable(?:\s*mat[ée]riel)?|interlocuteur|'
                        . 'utilisateur|a\s*l.attention\s*de|pour\s*le\s*compte\s*de)'
                        . '\s*[:=\-–]?\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\'\- ]{2,40})/iu';
-         if (preg_match($name_pattern, $blob, $m)) {
-            // La capture s'arrête au premier retour à la ligne ou à la ponctuation
-            $candidate = trim(preg_split('/[\r\n,;\/|]/u', $m[1])[0] ?? '');
-            if (mb_strlen($candidate) >= 3) {
-               self::setIfEmpty($info, 'contact_name', $candidate);
+         if (preg_match_all($name_pattern, $blob, $all, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+            foreach ($all as $m) {
+               // La capture s'arrête au premier retour à la ligne ou à la ponctuation
+               $piece     = preg_split('/[\r\n,;\/|]/u', $m[1][0])[0] ?? '';
+               $candidate = trim($piece);
+               // Libellé seul, puis un autre libellé à la ligne (« Contact:\nNom: ») : pas un nom
+               $between = substr($blob, $m[0][1], $m[1][1] - $m[0][1]);
+               $after   = substr($blob, $m[1][1] + strlen($piece));
+               if (strpbrk($between, "\r\n") !== false && preg_match('/^[ \t]*:/', $after)) {
+                  continue;
+               }
+               if (mb_strlen($candidate) >= 3) {
+                  self::setIfEmpty($info, 'contact_name', $candidate);
+               }
+               break;
             }
          }
       }
