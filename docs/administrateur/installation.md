@@ -22,7 +22,7 @@ inversement.
 ## Installer
 
 1. Téléchargez l'archive de la version qui correspond à votre GLPI, depuis les
-   [releases du dépôt](https://github.com/LRYDark/rp/releases).
+   [releases du dépôt](https://github.com/GLPI-JCD/rp/releases).
 2. Décompressez-la dans le dossier `plugins` de GLPI : le dossier doit s'appeler `rp`.
 3. **Configuration → Plugins** : **Installer**, puis **Activer** le plugin **Rapport**.
 

@@ -23,7 +23,7 @@ Copier les fichiers suffit : aucune modification de base.
   collaient).
 - **Installation neuve** : pied de page vide par défaut ; il recevait l'adresse et le téléphone d'une société.
 - Le lien du plugin (Configuration → Plugins) mène à sa documentation.
-- **Documentation** : https://lrydark.github.io/rp/ (guides utilisateur, administrateur et développeur).
+- **Documentation** : https://glpi-jcd.github.io/rp/ (guides utilisateur, administrateur et développeur).
 - CI : les règles ci-dessus sont vérifiées sur un vrai GLPI (`.github/ci/test_regles.php`).
 
 **Après la mise à jour : cliquer « Mettre à jour » dans Configuration → Plugins.**
