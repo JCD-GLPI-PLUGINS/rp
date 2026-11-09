@@ -8,7 +8,7 @@ class PluginRpCommon extends CommonGLPI {
    /**
     * Constructor, should intialize $this->obj property
    **/
-   function __construct(CommonGLPI $obj=NULL) {
+   function __construct(?CommonGLPI $obj=NULL) {
    }
 
    /**
