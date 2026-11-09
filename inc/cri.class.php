@@ -503,9 +503,14 @@ class PluginRpCri extends CommonDBTM {
           * La source de la demande (`requesttypes_id`) ne suffit pas à le
           * savoir : elle décrit le canal, pas l'origine formulaire. Voir
           * PluginRpTicketInfo::isFromForm().
+          *
+          * Même règle que le PDF (front/cripdf.form.php) : toute source sauf
+          * « Formulaire » (7). Limitées à la source Helpdesk, ces questions
+          * manquaient pour un ticket reçu par téléphone ou par mail, et la fiche
+          * signée sortait avec un bloc matériel vide.
           */
          $items = $DB->doQuery("SELECT requesttypes_id FROM `glpi_tickets` WHERE id = $ID")->fetch_object();
-         if($items->requesttypes_id == 1 && !PluginRpTicketInfo::isFromForm($ID)){
+         if($items->requesttypes_id != 7 && !PluginRpTicketInfo::isFromForm($ID)){
             echo '<div class="form-card">';
                echo '<div class="form-label">Informations PC</div>';
                echo '<div class="form-content">';
@@ -997,8 +1002,8 @@ class PluginRpCri extends CommonDBTM {
 
                echo '      <select id="remote-device" style="padding:6px">';
                foreach ($rows as $d) {
-                  $serial = Html::entities_deep((string)($d['serial'] ?? ''));
-                  $name   = Html::entities_deep((string)($d['name']   ?? ''));
+                  $serial = htmlescape((string)($d['serial'] ?? ''));
+                  $name   = htmlescape((string)($d['name']   ?? ''));
                   $label  = $name !== '' ? $name . ' (' . $serial . ')' : $serial;
                   // value = serial (v1.7.0+, sans token)
                   echo '        <option value="' . $serial . '">' . $label . '</option>';

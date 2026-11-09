@@ -11,7 +11,7 @@ PluginRpAccess::checkUse('massif');
 
 $type = (string)($_SESSION["plugin_rp"]["type"] ?? '');
 if ($type !== 'Ticket') {
-   Html::displayErrorAndDie(__('Aucun export en attente.', 'rp'), true);
+   throw new \Glpi\Exception\Http\BadRequestHttpException(__('Aucun export en attente.', 'rp'));
 }
 $item           = new $type();
 $plugin         = new Plugin();
@@ -25,7 +25,7 @@ $Path           = GLPI_PLUGIN_DOC_DIR;
 $tab_id = unserialize((string)($_SESSION["plugin_rp"]["tab_id"] ?? ''), ['allowed_classes' => false]);
 unset($_SESSION["plugin_rp"]["tab_id"]);
 if (!is_array($tab_id) || $tab_id === []) {
-   Html::displayErrorAndDie(__('Aucun export en attente.', 'rp'), true);
+   throw new \Glpi\Exception\Http\BadRequestHttpException(__('Aucun export en attente.', 'rp'));
 }
 
 if (!function_exists('rp_collect_item_document_paths')) {
@@ -408,7 +408,9 @@ class PluginRpCriPDF extends FPDF {
 
         // Nettoyage final
         $text = Toolbox::decodeFromUtf8($text);
-        $text = Glpi\Toolbox\Sanitizer::unsanitize($text);
+        // Sanitizer est déprécié : il ne restait qu'à décoder les trois entités qu'il produisait dans les anciens
+        // contenus (même remplacement que la branche GLPI 12).
+        $text = str_replace(['&#60;', '&#62;', '&#38;'], ['<', '>', '&'], $text);
         $text = str_replace(["’", "?"], "'", $text);
 
         return $text;

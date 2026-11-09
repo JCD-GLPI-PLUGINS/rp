@@ -452,7 +452,7 @@ class PluginRpConfig extends CommonDBTM {
          if ($api_legacy_enabled) {
             echo "<span class='badge bg-warning text-dark'>" . __('API legacy active', 'rp') . "</span>";
          }
-         echo "<a class='btn btn-outline-primary btn-sm' target='_blank' rel='noopener' href='" . Html::entities_deep($api_rootdoc . "/plugins/rp/front/api_docs.php") . "'>" . __('Voir doc API', 'rp') . "</a>";
+         echo "<a class='btn btn-outline-primary btn-sm' target='_blank' rel='noopener' href='" . htmlescape($api_rootdoc . "/plugins/rp/front/api_docs.php") . "'>" . __('Voir doc API', 'rp') . "</a>";
          echo "</div>";
          echo "<div class='form-text text-muted mt-2'>" . __('Compatible OAuth v2 (Bearer) et legacy (App-Token + user_token/session_token). En v2.2, utiliser un token utilisateur. L\'API RP sert à préparer et générer les PDF ; la lecture détaillée du ticket se fait par l\'API de GLPI.', 'rp') . "</div>";
          echo "</td></tr>";
@@ -667,7 +667,7 @@ Authorization: user_token &lt;user_token_preferences&gt;</code></pre>
                   </div>
                </div>
                <div class="modal-footer">
-                  <a class="btn btn-secondary" target="_blank" rel="noopener" href="<?php echo Html::entities_deep($api_rootdoc . '/plugins/rp/front/api_docs.php'); ?>"><?php echo __('Voir doc API', 'rp'); ?></a>
+                  <a class="btn btn-secondary" target="_blank" rel="noopener" href="<?php echo htmlescape($api_rootdoc . '/plugins/rp/front/api_docs.php'); ?>"><?php echo __('Voir doc API', 'rp'); ?></a>
                   <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><?php echo __('Fermer', 'rp'); ?></button>
                </div>
             </div>

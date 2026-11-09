@@ -11,7 +11,7 @@ Session::checkLoginUser();
 
 $plugin = new Plugin();
 if (!$plugin->isInstalled('rp') || !$plugin->isActivated('rp')) {
-   Html::displayNotFoundError();
+   throw new \Glpi\Exception\Http\NotFoundHttpException();
 }
 Session::checkRight('config', UPDATE);
 
