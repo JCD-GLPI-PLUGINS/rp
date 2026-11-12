@@ -412,7 +412,7 @@ function plugin_version_rp() {
       'name'           => __('Rapport', 'rp'),
       'version'        => PLUGIN_RP_VERSION,
       'author'         => "REINERT Joris",
-      'homepage'       => 'https://glpi-jcd.github.io/rp/',
+      'homepage'       => 'https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/src/branch/GLPI_11/docs/index.md',
       'requirements'   => [
          'glpi' => [
             'min' => PLUGIN_RP_MIN_GLPI,
