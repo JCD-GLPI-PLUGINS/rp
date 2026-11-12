@@ -23,9 +23,9 @@ RP est un plugin pour GLPI qui produit, depuis le ticket, les documents remis au
 
 | GLPI | Branche | Version du plugin | Téléchargement |
 |---|---|---|---|
-| 12.0.x | [`GLPI_12`](https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/src/branch/GLPI_12) | 3.4.1 | pas encore publiée |
-| 11.0 à 11.2 | [`GLPI_11`](https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/src/branch/GLPI_11) | 3.3.3 | [rp-GLPI_11-3.3.3](https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/releases/tag/rp-GLPI_11-3.3.3) |
-| 10.0 à 10.2 | [`GLPI_10`](https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/src/branch/GLPI_10) | 3.1.1 (figée) | [rp-3.1.1](https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/releases/tag/rp-3.1.1) |
+| 12.0.x | `GLPI_12` | 3.4.1 | pas encore publiée |
+| 11.0 à 11.2 | `GLPI_11` | 3.3.3 | `rp-GLPI_11-3.3.3` |
+| 10.0 à 10.2 | `GLPI_10` | 3.1.1 (figée) | `rp-3.1.1` |
 
 Prenez la version qui correspond à votre GLPI : une version prévue pour une série de GLPI ne s'installe pas sur une autre.
 La version pour GLPI 10 est figée : elle ne reçoit plus de correctifs. Seules les versions pour GLPI 11 et GLPI 12 évoluent.
