@@ -9,7 +9,7 @@ nav_order: 2
 **Quand :** le client vous confie du matériel, par exemple un ordinateur déposé à l'atelier. La fiche dit ce que vous
 avez reçu, dans quel état, avec quels accessoires, et ce que le client autorise. Il la signe : c'est son reçu.
 
-**Où :** dans le ticket, onglet **Rapport / Prise en charge**, carte **Fiche de prise en charge**, bouton
+**Où :** dans le ticket, onglet **Signatures (rapports)**, carte **Fiche de prise en charge**, bouton
 **Générer**. Sur un ticket qui n'a encore aucune tâche, le bandeau **Étape suivante** la propose aussi.
 
 ## 1. Le haut de la fiche

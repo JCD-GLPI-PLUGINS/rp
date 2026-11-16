@@ -6,10 +6,19 @@ nav_order: 1
 
 # L'onglet du ticket
 
-**Où :** dans le ticket, onglet **Rapport / Prise en charge**. Le chiffre à côté du nom de l'onglet compte les
+**Où :** dans le ticket, onglet **Signatures (rapports)**. Le chiffre à côté du nom de l'onglet compte les
 documents déjà produits.
 
 ![L'onglet d'un ticket](../images/onglet.png)
+
+{: .note }
+L'onglet s'appelait « Rapport / Prise en charge » avant la version 3.4.2 (3.3.4 pour GLPI 11).
+
+## Une signature à distance en attente
+
+Quand une demande de signature à distance attend la réponse du client, un bloc **Signature à distance en attente**
+s'affiche tout en haut de l'onglet, avec **Relancer** et **Annuler la demande**. Il disparaît dès que le client a
+signé ou refusé. Voir [Faire signer à distance](signature-a-distance.md).
 
 ## Le bandeau Étape suivante
 

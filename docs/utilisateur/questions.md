@@ -6,7 +6,7 @@ nav_order: 9
 
 # Questions fréquentes
 
-## Je ne vois pas l'onglet Rapport / Prise en charge, ou pas toutes les cartes.
+## Je ne vois pas l'onglet Signatures (rapports), ou pas toutes les cartes.
 
 Chaque carte suit un droit de votre profil (voir le tableau du [guide utilisateur](index.md)). L'administrateur peut
 aussi ouvrir ou fermer une fonction à quelques personnes précises. Demandez-lui.

@@ -19,6 +19,19 @@ nav_order: 2
 | `glpi_plugin_rp_accessrules` | Les règles individuelles : fonction, mode (autoriser / refuser), utilisateurs. |
 | `glpi_plugin_rp_userprefs` | Les préférences des boutons flottants, par utilisateur. |
 | `glpi_plugin_rp_offline_queue` | La garde des signatures rejouées : identifiant `uid`, ticket, état, tentatives, document produit. |
+| `glpi_plugin_rp_proofs` | Une preuve par document signé : référence (`RP-AAAA-NNNNNN`), ticket, fiche du rapport (`items_id`) et document GLPI, signataire, mode (`onsite`, `app`, `remote`), technicien, adresse IP et appareil, empreintes SHA-256 (PDF signé, image de la signature), sceau, image de la signature, date de purge (10 ans). |
+| `glpi_plugin_rp_proofevents` | Le journal des étapes d'une preuve ou d'une demande : date, étape, détail, `prev_hash` et `hash` (chaque ligne reprend l'empreinte de la précédente : une retouche se détecte). |
+| `glpi_plugin_rp_signrequests` | Les demandes de signature à distance : ticket, technicien et profil, génération à rejouer (`target`, `payload`), documents présentés, jeton et code (leurs empreintes seulement), état, dates (création, expiration, ouverture, signature, relance), motif de refus. |
+
+La signature à distance range ses réglages dans `glpi_configs`, contexte `plugin:esign`, **commun avec le plugin
+Gestion** (activation, modèles de mail, domaines exclus des propositions de mail client) ; elle crée le droit
+`plugin_rp_esign` et deux modèles de notification (*Signature à distance : demande de signature*, *… : code de
+validation*, commentaire *Created by the plugin esign*).
+
+Le droit `plugin_rp_esign` porte trois cases : suivre les demandes, envoyer / relancer / annuler, supprimer les
+demandes closes (annulées, expirées, refusées). Les index de ces trois tables et de `glpi_plugin_rp_cridetails`
+(date, document, entité et état, demande, technicien) sont posés par l'installation, et une fois à la première
+utilisation sur une installation déjà en service (`PluginRpProof::ensureIndexes()`).
 
 Le plugin crée aussi le gabarit de notification **Rapport PDF** (commentaire *Created by the plugin RP*), supprimé à
 la désinstallation.

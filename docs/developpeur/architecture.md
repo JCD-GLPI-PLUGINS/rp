@@ -24,7 +24,9 @@ nav_order: 1
 
 | Classe | Rôle |
 |---|---|
-| `PluginRpCriDetail` | Onglet du ticket (cartes, bandeau), liste *Gestion → Rapport PDF*, purge d'un document. |
+| `PluginRpCriDetail` | Onglet du ticket (cartes, bandeau), liste *Gestion → Rapports d'intervention*, purge d'un document. |
+| `PluginRpProof` | Preuves de signature et signature à distance : dossier de preuve, journal chaîné, page du client (`public/sign.php`), rejeu de la génération une fois le document signé, onglet **Preuve** de la fiche d'un rapport, colonne **Preuve** de la liste, lignes cliquables de l'historique, tâche automatique `esign`. |
+| `PluginRpSignrequest` | Liste native « Signatures à distance » (suivi des demandes) : options de recherche, actions de masse *Relancer* et *Annuler la demande*, suppression définitive native des demandes closes (annulées, expirées, refusées). La logique reste dans `PluginRpProof`. |
 | `PluginRpCri` | Fenêtres de la fiche, du rapport d'intervention et du rapport hotline. |
 | `PluginRpPreparation` | Fenêtre et données du rapport d'atelier ; question « Que devient le matériel ? ». |
 | `PluginRpTicketActions` | Actions de signature possibles sur un ticket et **étape suivante** (source unique). |
@@ -46,8 +48,9 @@ nav_order: 1
 
 | Crochet | Effet |
 |---|---|
-| `registerClass` | Onglets : ticket (`PluginRpCriDetail`), profil, préférences, configuration générale. |
-| `menu_toadd` | *Gestion → Rapport PDF* (`PluginRpCriDetail`), *Outils → Signature* (`PluginRpGenerateCRI`). |
+| `registerClass` | Onglets : ticket (`PluginRpCriDetail`), fiche d'un rapport (`PluginRpProof`), profil, préférences, configuration générale. |
+| `Firewall::addPluginStrategyForLegacyScripts` + `SessionManager::registerPluginStatelessPath` | `public/sign.php` : la page du client, sans session GLPI. |
+| `menu_toadd` | *Gestion → Rapports d'intervention* (`PluginRpCriDetail`), *Outils → Signature* (`PluginRpGenerateCRI`). |
 | `post_item_form` | Champ *Lien mobile* dans la fiche du ticket. |
 | `item_add` (Ticket) | Note le ticket créé pour ajouter le lien mobile au message de création. |
 | `add_javascript`, `add_css`, `add_header_tag` | Scripts, styles, balises `meta` de réglage (`rp:fab`, `rp:outbox`, `rp:mobilelink`). |

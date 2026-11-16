@@ -26,8 +26,8 @@ signatures, et se range dans le ticket. Le client peut le recevoir par mail.
 
 | Où | À quoi ça sert |
 |---|---|
-| Dans chaque **ticket**, l'onglet **Rapport / Prise en charge** | Les quatre documents du ticket, leur état, les boutons **Générer**. C'est là que vous travaillez au quotidien. |
-| **Gestion → Rapport PDF** | La liste de tous les documents produits, avec des compteurs. |
+| Dans chaque **ticket**, l'onglet **Signatures (rapports)** | Les quatre documents du ticket, leur état, les boutons **Générer**. C'est là que vous travaillez au quotidien. |
+| **Gestion → Rapports d'intervention** | La liste de tous les documents produits, avec des compteurs. |
 | **Outils → Signature** | Votre signature de technicien, apposée sur vos documents. |
 | Sur le **téléphone** | La page mobile du ticket (QR code, lien mobile) et les boutons flottants. |
 
@@ -53,7 +53,10 @@ demandez-le à votre administrateur.
 | Supprimer définitivement un document | Le type → Purger |
 | Ouvrir la page mobile d'un ticket | Interface mobile (QR code) → Lecture |
 | Voir et copier le **lien mobile** | Partage du lien mobile depuis le ticket → Lecture |
-| Ouvrir **Gestion → Rapport PDF** | Liste des rapports (tableau) → Lecture |
+| Ouvrir **Gestion → Rapports d'intervention** | Liste des rapports (tableau) → Lecture |
+| Faire signer un rapport à distance | Signature à distance → Envoyer, relancer, annuler |
+| Suivre les demandes de signature à distance | Signature à distance → Suivre les demandes |
+| Supprimer une demande annulée, expirée ou refusée | Signature à distance → Supprimer |
 | Enregistrer votre signature | Signature technicien |
 | Exporter les PDF de plusieurs tickets | Export massif Rapport PDF (action massive) → Créer |
 
