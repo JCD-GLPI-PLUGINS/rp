@@ -108,6 +108,15 @@ $contacts = [
     'contact à la ligne'    => ["Contact :\nSophie Bernard\n03 87 11 22 33", 'Sophie Bernard'],
     'utilisateur'           => ["Bonjour,\nUtilisateur: Paul Durand\nPC portable HS", 'Paul Durand'],
     'sans contact'          => ['Le PC ne démarre plus.', ''],
+    // Une fiche déjà faite : sa tâche redonne la personne en charge ; ses libellés ne sont pas des noms.
+    'fiche déjà faite'      => ["<h1>Prise en charge du matériel le 08-11-2026 à 20:26</h1>\n"
+                                . "<div><strong>3) Nom de session : </strong>accueil</div>\n"
+                                . "<div><strong>5) Nom de la personne en charge du matériel : </strong>Claire Exemple</div>\n"
+                                . "<div><strong>6) Téléphone / Mail de la personne en charge du matériel : </strong>01 23 45 67 82</div>\n"
+                                . "<div><strong>7) L'utilisateur du matériel est différent de la personne l'ayant pris en charge : </strong>Non</div>",
+                                'Claire Exemple'],
+    'libellé de la fiche'   => ["<div><strong>7) L'utilisateur du matériel est différent de la personne l'ayant pris en charge : </strong>Non</div>", ''],
+    'utilisateur du matériel' => ["<div><strong>8) Nom de l'utilisateur du matériel : </strong>Paul Durand</div>", ''],
 ];
 foreach ($contacts as $label => [$content, $expected]) {
     $now = date('Y-m-d H:i:s');
@@ -120,6 +129,9 @@ foreach ($contacts as $label => [$content, $expected]) {
     $fill->invokeArgs(null, $args);
     $DB->delete('glpi_tickets', ['id' => $tid]);
     $check("fiche : personne en charge (« $label »)", $info['contact_name'] === $expected, $info['contact_name']);
+    if ($label === 'fiche déjà faite') {
+        $check('fiche : coordonnées reprises de la fiche déjà faite', $info['contact_coord'] === '01 23 45 67 82', $info['contact_coord']);
+    }
 }
 
 // --- Écritures dans GLPI : pas d'addslashes (GLPI 11 et 12 échappent eux-mêmes ; sinon « l\'accueil ») ----------

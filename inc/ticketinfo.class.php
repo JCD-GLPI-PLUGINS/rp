@@ -334,6 +334,22 @@ class PluginRpTicketInfo {
        * client. Ce qui est écrit dans la demande fait foi.
        */
       /*
+       * Une fiche de prise en charge a déjà été faite sur ce ticket : sa tâche porte, en toutes lettres, la
+       * personne qui a confié le matériel et ses coordonnées (lignes 5 et 6 de la fiche). Ce que le technicien
+       * avait saisi fait foi, et se lit AVANT les motifs généraux : ceux-ci prenaient la ligne « 7) L'utilisateur
+       * du matériel est différent de la personne… » pour un nom, et une fiche régénérée s'ouvrait avec « du
+       * matériel est différent de la personne » comme personne en charge. La dernière fiche l'emporte.
+       */
+      if ($info['contact_name'] === ''
+          && preg_match_all('/^[ \t]*(?:\d+\)[ \t]*)?nom de la personne en charge du mat[ée]riel[ \t]*:[ \t]*(\S[^\r\n]*)$/imu', $blob, $fiche)) {
+         self::setIfEmpty($info, 'contact_name', (string)end($fiche[1]));
+      }
+      if ($info['contact_coord'] === ''
+          && preg_match_all('/^[ \t]*(?:\d+\)[ \t]*)?t[ée]l[ée]phone[ \t]*\/[ \t]*mail de la personne en charge du mat[ée]riel[ \t]*:[ \t]*(\S[^\r\n]*)$/imu', $blob, $fiche)) {
+         self::setIfEmpty($info, 'contact_coord', (string)end($fiche[1]));
+      }
+
+      /*
        * Lignes « Nom: … » et « Prénom: … » (les deux), comme les écrit l'app
        * Technicien sous « Contact: ». Lues en premier : le motif général
        * ci-dessous prenait le libellé « Nom » de la ligne suivante, ou
@@ -361,6 +377,13 @@ class PluginRpTicketInfo {
                $between = substr($blob, $m[0][1], $m[1][1] - $m[0][1]);
                $after   = substr($blob, $m[1][1] + strlen($piece));
                if (strpbrk($between, "\r\n") !== false && preg_match('/^[ \t]*:/', $after)) {
+                  continue;
+               }
+               // Le mot-clé fait partie d'un libellé ou d'une phrase (« 7) L'utilisateur du matériel est différent
+               // de la personne… : Non », « 8) Nom de l'utilisateur du matériel : … ») : aucun séparateur ne le
+               // suit, et la ligne continue jusqu'à un deux-points. Ce n'est pas un nom.
+               if (!preg_match('/[:=\-–]/u', $between)
+                   && str_contains(substr($after, 0, strcspn($after, "\r\n")), ':')) {
                   continue;
                }
                if (mb_strlen($candidate) >= 3) {
