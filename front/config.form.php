@@ -14,6 +14,10 @@ $config = new PluginRpConfig();
 // GLPI 12 : la protection CSRF est assurée par le noyau (en-têtes Sec-Fetch-Site / Origin), sans jeton.
 if (isset($_POST['update'])) {
    PluginRpAccess::saveFromPost($_POST);
+   // Réglages de la signature à distance : rangés dans glpi_configs, communs avec le plugin Gestion.
+   if (class_exists('PluginRpProof')) {
+      PluginRpProof::saveConfig($_POST);
+   }
    if (!$config->update($_POST)) {
       Session::addMessageAfterRedirect(
          __('Error during update', 'rp'),

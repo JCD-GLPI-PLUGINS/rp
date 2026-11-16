@@ -6,7 +6,11 @@ if (!defined('GLPI_ROOT')) {
 
 // Sécurité : le générateur PDF est un point d'entrée POST direct, il doit être
 // aussi protégé que les boutons qui y mènent (droits profil + règles d'accès RP).
-Session::checkLoginUser();
+// Rejeu d'une signature à distance : la session est celle du technicien qui a fait la demande, ouverte le
+// temps de la requête une fois le lien et le code du client vérifiés ; GLPI n'en garde aucune trace.
+if (empty($GLOBALS['PLUGIN_ESIGN_CONTEXT'])) {
+   Session::checkLoginUser();
+}
 
 require_once(PLUGIN_RP_DIR . "/fpdf/fpdf.php");
 global $DB, $CFG_GLPI;
@@ -55,6 +59,37 @@ if ($Ticket_id <= 0 || !$check_ticket->getFromDB($Ticket_id) || !$check_ticket->
    http_response_code(403);
    die("Accès refusé à ce ticket.");
 }
+/*
+ * Signature à distance : le technicien a choisi « Envoyer pour signature à distance ».
+ *
+ * Le rapport est alors produit normalement mais SANS signature, dans un fichier à part que le client lira :
+ * rien n'est rangé, envoyé ni enregistré. Le véritable envoi sera rejoué quand le client aura signé
+ * (PluginRpProof). En signature combinée, c'est le plugin Gestion qui tient la demande : il a déjà posé le
+ * fichier d'aperçu, et ce générateur n'a qu'à l'écrire.
+ */
+$rp_esign_remote = false;
+if (class_exists('PluginRpProof')) {
+    if (empty($GLOBALS['PLUGIN_ESIGN_PREVIEW_REPORT']) && PluginRpProof::remoteAsked()) {
+        // Rapport d'intervention et rapport hotline seulement, et avec le droit « Signature à distance » du profil.
+        if (!PluginRpProof::remoteAllowed((string)($_POST['Form'] ?? ''), (int)$Ticket_id)) {
+            PluginRpProof::backToTicket();
+            return;
+        }
+        $rp_esign_remote = true;
+        $GLOBALS['PLUGIN_ESIGN_PREVIEW_REPORT'] = GLPI_TMP_DIR . '/rp_esign_' . bin2hex(random_bytes(8)) . '.pdf';
+    }
+    if (!empty($GLOBALS['PLUGIN_ESIGN_PREVIEW_REPORT'])) {
+        $_POST['url']          = '';
+        $_POST['url_rapport']  = '';
+        $_POST['mailtoclient'] = 0;
+    }
+}
+$rp_esign_preview = !empty($GLOBALS['PLUGIN_ESIGN_PREVIEW_REPORT']);
+$rp_esign_label   = [
+    'FormClient'         => 'Fiche de prise en charge',
+    'FormRapport'        => "Rapport d'intervention",
+    'FormRapportHotline' => 'Rapport hotline',
+][(string)($_POST['Form'] ?? '')] ?? 'Rapport';
 
 /*
  * Signature différée : ne pas la produire DEUX FOIS.
@@ -74,7 +109,7 @@ if ($Ticket_id <= 0 || !$check_ticket->getFromDB($Ticket_id) || !$check_ticket->
  * garde, dans sa propre table. Deux gardes pour un seul envoi ouvriraient deux
  * lignes pour une seule signature.
  */
-if (empty($GLOBALS['PLUGIN_RP_PDF_EMBEDDED']) && class_exists('PluginRpOfflineQueue')) {
+if (empty($GLOBALS['PLUGIN_RP_PDF_EMBEDDED']) && !$rp_esign_preview && class_exists('PluginRpOfflineQueue')) {
    $rp_offline_claim = PluginRpOfflineQueue::claim(
       (string)($_POST['sign_uid'] ?? ''),
       $Ticket_id,
@@ -1530,6 +1565,26 @@ $signature = "false";
 if ($FORM == "FormRapportHotline" && $config->fields['sign_rp_hotl'] == 1)$signature = "true";
 if ($FORM == "FormRapport" && $config->fields['sign_rp_tech'] == 1)$signature = "true";
 if ($FORM == "FormClient" && $config->fields['sign_rp_charge'] == 1)$signature = "true";
+// Rapport hotline signé à distance : un seul cadre, celui du client. Le technicien ne signe pas ce rapport ;
+// son cadre, son intitulé et sa signature enregistrée ne sont donc pas dessinés.
+$rp_client_only = (string)$FORM === 'FormRapportHotline' && ($rp_esign_preview || !empty($GLOBALS['PLUGIN_ESIGN_CONTEXT']));
+// Signature à distance (aperçu présenté au client, ou rejeu une fois signé) : le cadre du client est toujours
+// dessiné, c'est lui qu'on fait signer — même sur un type de rapport où il n'apparaît pas d'habitude.
+if ($rp_esign_preview || !empty($GLOBALS['PLUGIN_ESIGN_CONTEXT'])) {
+    $signature = "true";
+}
+
+// Dossier de preuve : ouvert dès qu'un client signe. Sa référence est imprimée tout en bas de la page.
+$rp_proof = null;
+if ($signature == 'true' && !$rp_esign_preview && class_exists('PluginRpProof') && trim((string)$URL) !== '') {
+    $rp_proof = PluginRpProof::begin([
+        'tickets_id'  => (int)$Ticket_id,
+        'entities_id' => (int)($check_ticket->fields['entities_id'] ?? 0),
+        'kind'        => 'report',
+        'signer_name' => (string)($_POST['name'] ?? ''),
+        'signature'   => (string)$URL,
+    ]);
+}
 
     if($signature == 'true'){
         $glpi_plugin_rp_signtech = null;
@@ -1542,7 +1597,7 @@ if ($FORM == "FormClient" && $config->fields['sign_rp_charge'] == 1)$signature =
         //$pdf->Cell(95,39," ",1,0,'L');	//tableau 1
         //$pdf->Cell(95,39," ",1,0,'L'); //tableau 2                
         $pdf->Cell(95, 35, " ", 'LRB', 0, 'L'); // L = gauche, R = droite, B = bas
-        $pdf->Cell(95, 35, " ", 'LRB', 0, 'L'); // L = gauche, R = droite, B = bas    
+        if (!$rp_client_only) { $pdf->Cell(95, 35, " ", 'LRB', 0, 'L'); } // cadre du technicien
 
             $pdf->Ln(-7);
         /*$pdf->Cell(95,5,'Client',1,0,'C',true); //tableau 1
@@ -1577,13 +1632,13 @@ if ($FORM == "FormClient" && $config->fields['sign_rp_charge'] == 1)$signature =
         $r = 2; // Rayon des coins
 
         // Dessine le rectangle arrondi
-        $pdf->RoundedRect($x, $y, $w, $h, $r, 'F'); // 'DF' pour fond + bord
+        if (!$rp_client_only) { $pdf->RoundedRect($x, $y, $w, $h, $r, 'F'); } // bandeau « Technicien »
 
         // Ajoute le texte à l'intérieur
         $pdf->SetXY($x + 1, $y + 1); // Légèrement décalé pour ne pas coller aux bords
         list($r, $g, $b) = $pdf->hexToRgb(PluginRpCharte::colorText());
         $pdf->SetTextColor($r, $g, $b);
-        $pdf->Cell($w - 2, $h - 2, mb_convert_encoding('Technicien', 'ISO-8859-1', 'UTF-8'), 0, 0, 'C');
+        $pdf->Cell($w - 2, $h - 2, $rp_client_only ? '' : mb_convert_encoding('Technicien', 'ISO-8859-1', 'UTF-8'), 0, 0, 'C');
         $pdf->SetTextColor(0);
 
         // ------ tableau 1
@@ -1623,6 +1678,11 @@ if ($FORM == "FormClient" && $config->fields['sign_rp_charge'] == 1)$signature =
                     (string)($_POST['sign_uid'] ?? ''),
                     0
                 );
+            }
+            // Signature à distance : l'instant où le client a signé (PluginRpProof), imprimé comme pour une
+            // signature recueillie par l'application.
+            if ($rp_deferred === '' && !empty($GLOBALS['PLUGIN_ESIGN_CONTEXT']['signed_label'])) {
+                $rp_deferred = (string)$GLOBALS['PLUGIN_ESIGN_CONTEXT']['signed_label'];
             }
             // La date seule, entre parenthèses : « recueillie le » n'apprenait
             // rien de plus et allongeait la ligne pour rien.
@@ -1674,6 +1734,7 @@ if ($FORM == "FormClient" && $config->fields['sign_rp_charge'] == 1)$signature =
         // ------ tableau 1
 
         // ------ tableau 2
+            if (!$rp_client_only) { // contenu du cadre du technicien
                 $pdf->SetXY($X,$Y);// on deplace le curceur aux coordonnées recup 
             $pdf->Write(15,"Nom : " . mb_convert_encoding($User->name, 'ISO-8859-1', 'UTF-8')); 
                 $pdf->SetXY($X,$Y);// on deplace le curceur aux coordonnées recup 
@@ -1698,9 +1759,21 @@ if ($FORM == "FormClient" && $config->fields['sign_rp_charge'] == 1)$signature =
                 $rp_tech_x = 108 + (89 - $rp_tech_w) / 2;
                 $pdf->Image($tech_signature, $rp_tech_x, $Y + 15, $rp_tech_w, $rp_tech_h, 'PNG');
             }
+            } // fin du contenu du cadre du technicien
         // ------ tableau 2
     }
 // --------- SIGNATURE
+
+/*
+ * Référence de la preuve : UNE ligne, tout en bas de la dernière page, sous le pied.
+ * Ni la date ni le nom n'y sont repris, ils figurent déjà dans le cadre de signature.
+ */
+if (!empty($rp_proof['line'])) {
+    $pdf->SetFont('Arial', '', 6);
+    $pdf->SetTextColor(110, 110, 110);
+    $pdf->Text(10, $pdf->GetPageHeight() - 3, $rp_proof['line']);
+    $pdf->SetTextColor(0);
+}
 
 /*
  * Affichage du PDF produit.
@@ -1715,6 +1788,22 @@ if ($FORM == "FormClient" && $config->fields['sign_rp_charge'] == 1)$signature =
  * après signature » décide : sur Non, la réponse reste vide ici et le retour au
  * ticket est fait en fin de fichier, une fois tout enregistré et envoyé.
  */
+/*
+ * Signature à distance : le document s'arrête ici, dans le fichier d'aperçu. Rien de ce qui suit
+ * (rangement, Document GLPI, mail, clôture) ne doit se produire avant que le client ait signé.
+ */
+if ($rp_esign_preview) {
+    $pdf->Output('F', $GLOBALS['PLUGIN_ESIGN_PREVIEW_REPORT']);
+    if ($rp_esign_remote) {
+        $rp_esign_file = (string)$GLOBALS['PLUGIN_ESIGN_PREVIEW_REPORT'];
+        unset($GLOBALS['PLUGIN_ESIGN_PREVIEW_REPORT']);
+        PluginRpProof::createRequest('report', 'report', [['label' => $rp_esign_label, 'file' => $rp_esign_file]], (int)$Ticket_id);
+        @unlink($rp_esign_file);
+        PluginRpProof::backToTicket();
+    }
+    return;
+}
+
 $rp_pdf_embedded = !empty($GLOBALS['PLUGIN_RP_PDF_EMBEDDED']);
 $rp_display_pdf  = $rp_pdf_embedded || (int)($config->fields['DisplayPdfEnd'] ?? 1) === 1;
 
@@ -1749,7 +1838,10 @@ if($FORM == 'FormClient'){ // formulaire de prise en charge
     $FileName           = date('Ymd-His')."_RH_Ticket_".$Ticket_id. ".pdf";
     [$rp_rel_dir, $SeePath] = pluginRpDatedFolder('rapportsHotline');
     $FilePath           = $rp_rel_dir . $FileName;
-    $NAME               = $User->name;
+    // Signé à distance, le rapport hotline garde le nom du CLIENT ; sinon, comme avant, celui du technicien.
+    if (empty($GLOBALS['PLUGIN_ESIGN_CONTEXT'])) {
+        $NAME           = $User->name;
+    }
 }elseif($FORM == 'FormPreparation'){ // rapport de préparation (atelier)
     $TypeRapport        = 3;
     $FileName           = date('Ymd-His')."_RP_Ticket_".$Ticket_id. ".pdf";
@@ -2096,6 +2188,16 @@ $glpi_plugin_rp_cridetails = $DB->doQuery("SELECT * FROM `glpi_plugin_rp_crideta
     // directe en base, APRES l'ecriture physique du PDF ci-dessus.
     if ($AddDoc == 'true' && (int)$NewDoc > 0) {
         pluginRpFixDocumentFile((int)$NewDoc, $FilePath);
+    }
+    // Dossier de preuve : complété une fois le PDF écrit et rattaché (empreinte, journal, historique GLPI).
+    if (!empty($rp_proof)) {
+        PluginRpProof::commit($rp_proof, [
+            'file'          => $SeeFilePath,
+            'documents_id'  => (int)($NewDoc ?? 0),
+            'document_name' => $rp_esign_label . ' (ticket ' . (int)$Ticket_id . ')',
+            'signer_email'  => filter_var(trim((string)($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL) ? trim((string)$_POST['email']) : '',
+            'copy_sent'     => (int)$MAILTOCLIENT === 1,
+        ]);
     }
 
     /*

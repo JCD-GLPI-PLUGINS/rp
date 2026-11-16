@@ -226,6 +226,11 @@ function plugin_rp_install() {
       }
    // BDD CONFIG
 
+   // Preuves de signature et signature à distance : tables créées si elles manquent.
+   if (class_exists('PluginRpProof')) {
+      PluginRpProof::installSchema();
+   }
+
    return true;
 }
 
@@ -363,6 +368,13 @@ function plugin_rp_giveItem($itemtype, $orig_id, $data, $num) {
    }
 
    // Colonne « Visualiser » (option 14) : bouton d'ouverture du PDF
+   // Colonne « Preuve » (option 15) : référence cliquable vers l'onglet « Preuve » de la fiche du rapport.
+   if ((int)$orig_id === 15) {
+      // Sans preuve, un blanc : une cellule vide ferait afficher le numéro de la fiche par GLPI.
+      $rp_proof_cell = class_exists('PluginRpProof') ? PluginRpProof::listCell((int)($data[$num][0]['name'] ?? 0)) : '';
+      return $rp_proof_cell !== '' ? $rp_proof_cell : ' ';
+   }
+
    if ((int)$orig_id === 14) {
       $doc_id = (int)($data[$num][0]['name'] ?? 0);
 

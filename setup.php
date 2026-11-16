@@ -1,6 +1,6 @@
 <?php
 
-define('PLUGIN_RP_VERSION', '3.4.1');
+define('PLUGIN_RP_VERSION', '3.4.2');
 
 /**
  * Révision des fichiers JS/CSS.
@@ -250,10 +250,15 @@ function plugin_init_rp() {
       \Glpi\Http\SessionManager::registerPluginStatelessPath('rp', $api_pattern_prepare);
       \Glpi\Http\SessionManager::registerPluginStatelessPath('rp', $api_pattern_generate);
       \Glpi\Http\SessionManager::registerPluginStatelessPath('rp', $api_pattern_sign);
+      // Page de signature à distance : ouverte par le client sans compte GLPI (jeton + code, cf. PluginRpProof).
+      $rp_sign_page = '#^/sign\.php$#';
+      \Glpi\Http\Firewall::addPluginStrategyForLegacyScripts('rp', $rp_sign_page, \Glpi\Http\Firewall::STRATEGY_NO_CHECK);
+      \Glpi\Http\SessionManager::registerPluginStatelessPath('rp', $rp_sign_page);
 
       if (Session::getLoginUserID()) {
          Plugin::registerClass('PluginRpProfile', ['addtabon' => 'Profile']);
          Plugin::registerClass('PluginRpCriDetail', ['addtabon' => 'Ticket']);
+         Plugin::registerClass('PluginRpProof', ['addtabon' => 'PluginRpCriDetail']);
          Plugin::registerClass('PluginRpUserpref', ['addtabon' => 'Preference']);
 
          // `?r=` : révision des assets, pour forcer le rechargement des JS/CSS

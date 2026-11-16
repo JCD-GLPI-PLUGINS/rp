@@ -1,5 +1,61 @@
 # Journal des changements
 
+## 3.4.2 — 2026-11-16
+
+**Mise à jour de la base** : trois tables nouvelles, des index, un droit de profil, deux modèles de notification. Après la
+copie des fichiers, cliquer « Mettre à jour » puis « Activer » dans *Configuration › Plugins*.
+
+- **Preuve de signature** : à chaque signature d'un client, le plugin garde le nom du signataire, la date, le
+  technicien, l'appareil et l'adresse IP, l'image de la signature, l'empreinte SHA-256 du PDF et un journal des
+  étapes dont toute retouche se détecte. Rien ne change pour le technicien, et une preuve qui échouerait ne bloque
+  jamais une signature.
+- **Référence sur le PDF** : une ligne tout en bas de la dernière page (« Référence RP-2026-000123 - empreinte … »),
+  sans répéter la date ni le nom déjà imprimés.
+- **Signature à distance** du rapport d'intervention et du rapport hotline : bouton **Faire signer à distance**
+  dans la carte « Mail client » de la fenêtre, à droite de l'adresse. Le client reçoit un lien (valable 7 jours d'origine),
+  confirme son adresse par un code à 6 chiffres, lit le document affiché dans la page, saisit son nom et approuve,
+  ou refuse avec un motif. Le document n'est rangé dans le ticket qu'une fois signé, par le même traitement qu'une
+  signature sur place ; il porte le nom du client, sa signature avec la mention « Signature électronique », et
+  la date et l'heure (le rapport hotline n'a
+  alors qu'un cadre, celui du client). L'envoi se fait en arrière-plan : rond de chargement sur le bouton, puis la
+  page se recharge. La fiche de prise en charge se signe sur place : elle n'a pas ce bouton.
+  Une seule demande à la fois par ticket : celle qui est en cours s'annule avant d'en envoyer une autre.
+- **Droit « Signature à distance »** dans les profils (*Suivre les demandes* ; *Envoyer, relancer, annuler* ; *Supprimer*),
+  donné d'office aux profils qui créent déjà des rapports d'intervention ou des rapports hotline.
+- **Réglages** (carte « Signature à distance » de la configuration, communs avec le plugin Gestion) : activer ou
+  non la signature à distance ; validité du lien (7 jours d'origine) ; nombre de relances automatiques et jours
+  entre deux (2 relances, tous les 2 jours, d'origine) ; modèle de notification du mail de demande et du mail du
+  code (deux modèles créés, modifiables dans GLPI) ; domaines à ne pas proposer dans « Mail client ».
+- **Suivi des demandes** : liste native **Signatures à distance** (lien en haut de la liste des rapports, vignette
+  *Signatures à distance en attente*), avec compteurs, recherche, et actions de masse *Relancer* et *Annuler la
+  demande*. Les colonnes **Documents** et **Preuve** ouvrent la fiche du rapport et sa preuve. **Supprimer
+  définitivement** (action native de GLPI, case *Supprimer* du droit) retire les demandes annulées, expirées ou
+  refusées ; une demande signée se garde avec sa preuve.
+- **Mail client** : les adresses des demandeurs du ticket sont proposées en plus de celles de l'entité ; celles
+  des domaines exclus dans les réglages ne le sont plus. La saisie reste libre.
+- **Onglet du ticket renommé « Signatures (rapports) »** (« Rapport / Prise en charge » avant) : il sert à signer.
+  Une demande à distance en cours s'y affiche en haut (« Relancer », « Annuler la demande ») et disparaît une fois
+  traitée. Un rapport hotline signé à distance y porte le badge « Signé ».
+- **Menu renommé « Rapports d'intervention »** (*Gestion*, « Rapport PDF » avant ; le nouveau nom apparaît à la
+  connexion suivante). La liste gagne la colonne **Preuve** : la référence, qui ouvre la preuve. Elle s'ajoute aux
+  colonnes par défaut ; les colonnes choisies par chacun ne changent pas.
+- **Fiche d'un rapport** : présentée comme celle d'un bon de livraison. Titre au nom du PDF (« N/A » avant), lien
+  **Voir le Document**, bouton au nom du document, bouton **Renvoyer par mail** (gabarit de mail du plugin,
+  adresses du client proposées), onglets **Historique** et **Preuve** (état du fichier, journal, certificat PDF,
+  vérification d'un PDF). La fiche se lit seulement : signataire, e-mail, « Envoyé par email », date,
+  type de rapport et entité se corrigent par l'action de masse **Modifier** de la liste (droit *Mise à jour*),
+  et chaque changement s'écrit dans l'historique de la fiche. **Renvoyer par mail** accepte des adresses en copie (CC).
+- **Liste des rapports** : les compteurs par type (intervention, hotline, atelier, prise en charge) passent dans un
+  volet repliable à gauche du tableau ; la barre du haut garde ceux qui se suivent au quotidien.
+- **Historique de GLPI** : chaque signature est écrite dans l'historique du ticket et dans celui du rapport ; la
+  référence de la preuve y est cliquable.
+- **Tâche automatique `esign`** (toutes les heures) : relances, expiration des liens, suppression des preuves de
+  plus de 10 ans.
+- **Index des tables** : les tables des preuves, des demandes et des rapports reçoivent les index de leurs
+  listes et de leurs recherches (date, entité, état, document), et la colonne **Preuve** des listes lit ses
+  références par tranches : les écrans restent rapides avec des dizaines de milliers de documents.
+- **Avec le plugin Gestion** : une seule demande à distance pour le rapport et les bons de livraison.
+
 ## 3.4.1 — 2026-11-02
 
 ### Republication du 08/11/2026 (même numéro de version)
