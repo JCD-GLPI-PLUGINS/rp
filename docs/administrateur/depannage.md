@@ -9,6 +9,7 @@ nav_order: 5
 ## Où regarder
 
 - `files/_log/plugin-rp.log` : les incidents propres au plugin (dossier impossible à créer, document sans fichier…).
+- `files/_log/plugin-rp-esign.log` : les incidents de la signature à distance et des preuves de signature.
 - `files/_log/php-errors.log` et `sql-errors.log` : les erreurs PHP et SQL de GLPI.
 - **Administration → File d'attente des notifications** : les mails au client en attente ou en échec.
 
@@ -61,7 +62,7 @@ ticket à la place.
 
 ## Les boutons flottants n'apparaissent pas
 
-Par défaut, ils ne s'affichent que sur un petit écran. Chaque utilisateur peut les forcer dans **Préférences →
+Par défaut, ils ne s'affichent que sur un petit écran. Chaque utilisateur peut les forcer dans **Mes préférences →
 Boutons flottants** ; le droit *Boutons flottants* doit être ouvert dans son profil.
 
 ## Message « Il est nécessaire de recréer votre signature »
@@ -69,7 +70,19 @@ Boutons flottants** ; le droit *Boutons flottants* doit être ouvert dans son pr
 Après la refonte du plugin, les anciennes signatures de technicien ne sont plus reprises : le message propose
 **Créer ma signature** (**Outils → Signature**).
 
-## Gabarits « Rapport PDF » en double
+## Signature à distance : le client ne reçoit rien, ou son lien ne s'ouvre pas
+
+1. Les notifications de GLPI sont-elles actives ? Quand elles sont coupées, aucun mail ne part : le lien est montré
+   au technicien, à transmettre lui-même.
+2. L'adresse est-elle la bonne ? Elle se lit dans le bloc **Signature à distance en attente** du ticket ; **Relancer**
+   envoie un nouveau lien, et l'ancien cesse de fonctionner.
+3. Le lien reprend l'**URL de l'application** réglée dans GLPI (**Configuration → Générale**) : elle doit être
+   joignable par vos clients, hors de votre réseau.
+4. Un lien expiré, annulé ou remplacé par une relance n'est plus valable : renvoyez une demande.
+5. Les relances et l'expiration des liens sont faites par la tâche automatique **esign** (**Configuration → Actions
+   automatiques**) : vérifiez qu'elle tourne.
+
+## Modèles « Rapport PDF » en double
 
 Créés par les anciennes mises à jour. Supprimez ceux qui ne servent pas dans **Configuration → Notifications →
-Gabarits de notification**, et vérifiez le gabarit choisi dans *Configuration Mail*.
+Modèles de notifications**, et vérifiez le gabarit choisi dans *Configuration Mail*.

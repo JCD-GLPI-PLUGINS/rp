@@ -33,6 +33,8 @@ demandes closes (annulées, expirées, refusées). Les index de ces trois tables
 (date, document, entité et état, demande, technicien) sont posés par l'installation, et une fois à la première
 utilisation sur une installation déjà en service (`PluginRpProof::ensureIndexes()`).
 
+Ces trois tables restent dans la base à la désinstallation du plugin : les preuves ne sont pas perdues.
+
 Le plugin crée aussi le gabarit de notification **Rapport PDF** (commentaire *Created by the plugin RP*), supprimé à
 la désinstallation.
 
@@ -64,6 +66,7 @@ par les anciennes versions restent lisibles : seul `glpi_documents.filepath` fai
 | `plugin_rp_supervision` | Lecture (fermé par défaut) |
 | `plugin_rp_boutons` | Bouton d'accueil (lecture), bouton des tickets (mise à jour) |
 | `plugin_rp_Signature` | Lecture, mise à jour, création, purge |
+| `plugin_rp_esign` | Suivre les demandes (lecture), envoyer / relancer / annuler (création), supprimer les demandes closes (purge) |
 
 Les anciennes versions confondaient la fiche et le rapport d'intervention sous `plugin_rp_rapport_tech` ; au premier
 changement de profil après la mise à jour, `PluginRpProfile::migrateSplitRights()` crée les droits manquants à partir

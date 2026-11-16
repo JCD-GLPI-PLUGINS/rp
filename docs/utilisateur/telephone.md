@@ -69,7 +69,7 @@ Le bouton **Signatures** d'un ticket reprend l'onglet du ticket en version tél�
 
 ![Le bouton Signatures d'un ticket](../images/bouton_ticket.png)
 
-Par défaut, les boutons n'apparaissent que sur un petit écran. Chacun règle leur affichage dans **Préférences →
+Par défaut, les boutons n'apparaissent que sur un petit écran. Chacun règle leur affichage dans **Mes préférences →
 Boutons flottants** : sur mobile uniquement, toujours, ou jamais ; onglets du scanner ; **Réinitialiser la position
 des boutons**. La même page règle l'affichage du **lien mobile** (champ du ticket, message de création) pour vous
 seul.

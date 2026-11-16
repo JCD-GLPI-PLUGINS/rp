@@ -16,7 +16,7 @@ quelques minutes. Vous n'avez rien à installer ni à régler : c'est le travail
 |---|---|---|
 | **Fiche de prise en charge** | Le client vous confie du matériel (dépôt à l'atelier, enlèvement) | Le client, et vous |
 | **Rapport d'intervention** | Fin d'une intervention, sur place ou au comptoir | Le client, et vous |
-| **Rapport hotline** | Assistance à distance, par téléphone ou prise en main | Personne par défaut (réglage de l'administrateur) |
+| **Rapport hotline** | Assistance à distance, par téléphone ou prise en main | Personne par défaut ; le client, si vous le faites signer à distance |
 | **Rapport d'atelier** | Le matériel est réparé et repart chez le client | Vous, automatiquement, avec votre signature enregistrée |
 
 Chaque document est un **PDF** : il reprend la description du ticket et les tâches que vous choisissez, porte les
@@ -27,7 +27,7 @@ signatures, et se range dans le ticket. Le client peut le recevoir par mail.
 | Où | À quoi ça sert |
 |---|---|
 | Dans chaque **ticket**, l'onglet **Signatures (rapports)** | Les quatre documents du ticket, leur état, les boutons **Générer**. C'est là que vous travaillez au quotidien. |
-| **Gestion → Rapports d'intervention** | La liste de tous les documents produits, avec des compteurs. |
+| **Gestion → Rapports d'intervention** | La liste de tous les documents produits, avec des compteurs, la preuve de chaque signature et le suivi des **signatures à distance**. |
 | **Outils → Signature** | Votre signature de technicien, apposée sur vos documents. |
 | Sur le **téléphone** | La page mobile du ticket (QR code, lien mobile) et les boutons flottants. |
 
@@ -36,6 +36,7 @@ signatures, et se range dans le ticket. Le client peut le recevoir par mail.
 - **Générer** : produire le PDF d'un document. **Régénérer** : le refaire, par exemple après une tâche de plus.
 - **Charte** : l'habillage du PDF (logo, couleurs, bas de page). L'administrateur en prépare une ou plusieurs.
 - **Signature déportée** : faire signer le client sur une tablette posée au comptoir, au lieu de votre écran.
+- **Signature à distance** : le client signe depuis un lien reçu par e-mail, sans être en face de vous.
 - **QR code** : imprimé sur le rapport d'atelier quand le matériel part en livraison ; il ouvre la page mobile du
   ticket.
 - **BL** : bon de livraison, géré par le plugin **Gestion**. Avec lui, le client signe le rapport et les bons ensemble.
@@ -68,6 +69,8 @@ demandez-le à votre administrateur.
 4. [Le rapport hotline](hotline.md)
 5. [Le rapport d'atelier et la livraison](atelier.md)
 6. [Sur le téléphone](telephone.md) : page mobile, lien mobile, boutons flottants, sans réseau
-7. [Retrouver et exporter les rapports](retrouver.md)
-8. [Votre signature de technicien](signature-technicien.md)
-9. [Questions fréquentes et petit lexique](questions.md)
+7. [Faire signer à distance](signature-a-distance.md) : le client signe depuis un lien reçu par e-mail
+8. [Retrouver et exporter les rapports](retrouver.md)
+9. [Les preuves de signature](preuves.md) : qui a signé, quand, et si le PDF est intact
+10. [Votre signature de technicien](signature-technicien.md)
+11. [Questions fréquentes et petit lexique](questions.md)

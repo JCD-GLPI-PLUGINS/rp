@@ -46,7 +46,7 @@ obtenir un nouveau QR code.
 ## Le scanner n'affiche pas les boutons de signature.
 
 Vous êtes peut-être sur un profil sans le droit *Interface mobile*, ou sur un grand écran : les boutons flottants ne
-s'affichent par défaut que sur un téléphone. Voir **Préférences → Boutons flottants**.
+s'affichent par défaut que sur un téléphone. Voir **Mes préférences → Boutons flottants**.
 
 ## Ma signature de technicien est vide sur le PDF.
 

@@ -15,6 +15,8 @@ La page est faite de cartes ; le bouton **Enregistrer** en bas les enregistre to
 
 ## Signature à distance
 
+![La carte Signature à distance](../images/admin_config_distance.png)
+
 | Réglage | Effet |
 |---|---|
 | **Activer la signature à distance** | Non : le bouton **Faire signer à distance** disparaît de toutes les fenêtres de signature. Les demandes déjà envoyées restent signables. |
@@ -50,7 +52,7 @@ des deux plugins, ils se règlent dans sa configuration.
 ![Configuration Mail](../images/admin_config_mail.png)
 
 **Gabarit** : le modèle de notification GLPI du mail envoyé au client avec son PDF. L'installation crée le gabarit
-**Rapport PDF** ; vous pouvez le modifier dans **Configuration → Notifications → Gabarits de notification**, ou en
+**Rapport PDF** ; vous pouvez le modifier dans **Configuration → Notifications → Modèles de notifications**, ou en
 choisir un autre. **Balises prises en charge** déplie la liste des balises utilisables dans le gabarit (ticket,
 technicien, client, durée des tâches…).
 
