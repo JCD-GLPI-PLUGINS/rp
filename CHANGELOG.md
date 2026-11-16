@@ -55,6 +55,9 @@ copie des fichiers, cliquer « Mettre à jour » puis « Activer » dans *Config
   listes et de leurs recherches (date, entité, état, document), et la colonne **Preuve** des listes lit ses
   références par tranches : les écrans restent rapides avec des dizaines de milliers de documents.
 - **Avec le plugin Gestion** : une seule demande à distance pour le rapport et les bons de livraison.
+- **Fiche de prise en charge régénérée** (correction) : la personne en charge du matériel et ses coordonnées sont
+  reprises de la fiche déjà faite sur le ticket. Le champ se préremplissait avec un morceau de libellé de cette
+  fiche (« du matériel est différent de la personne »).
 
 ## 3.3.3 — 2026-11-02
 

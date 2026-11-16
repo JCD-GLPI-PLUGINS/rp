@@ -25,7 +25,8 @@ avez reçu, dans quel état, avec quels accessoires, et ce que le client autoris
   ticket (« S/N », « N° série »…). Vérifiez-les.
 - **Personne en charge du matériel** : qui vous confie le matériel, et comment le joindre. Déjà remplie quand le
   ticket l'indique (« Contact : … », ou les lignes « Nom » et « Prénom » d'un ticket créé par l'app Technicien),
-  sinon d'après le demandeur du ticket s'il n'est pas vous. Vérifiez-la.
+  sinon d'après le demandeur du ticket s'il n'est pas vous. Quand une fiche a déjà été faite sur ce ticket, la
+  personne et ses coordonnées sont reprises de cette fiche. Vérifiez-la.
 - **Utilisateur différent** : cochez si la personne qui utilise le matériel n'est pas celle qui le dépose ; deux champs
   de plus s'affichent pour elle.
 
