@@ -13,6 +13,38 @@ passe.
 
 La page est faite de cartes ; le bouton **Enregistrer** en bas les enregistre toutes.
 
+## Signature à distance
+
+| Réglage | Effet |
+|---|---|
+| **Activer la signature à distance** | Non : le bouton **Faire signer à distance** disparaît de toutes les fenêtres de signature. Les demandes déjà envoyées restent signables. |
+| **Validité du lien (jours)** | Durée de validité du lien envoyé au client (7 d'origine). Passé ce délai, la demande est marquée *Expirée*. |
+| **Nombre de relances automatiques** | Nombre de relances par e-mail tant que le client n'a ni signé ni refusé (2 d'origine ; 0 : aucune). |
+| **Relance tous les (jours)** | Jours entre deux relances (2 d'origine) ; la première part après ce même délai. |
+| **Mail client : domaines à ne pas proposer** | Vos domaines internes, séparés par une virgule (`exemple.fr, autre-societe.fr`). Leurs adresses ne sont jamais proposées dans **Mail client** ; une adresse se saisit toujours à la main. |
+| **Mail de demande de signature** | Le modèle de notification GLPI du mail qui porte le lien de signature (et des relances). |
+| **Mail du code de validation** | Le modèle du mail qui porte le code à 6 chiffres. |
+
+Les deux modèles sont créés à la mise en service (*Signature à distance : demande de signature* et *Signature à
+distance : code de validation*). Ils se modifient dans **Configuration → Notifications → Modèles de notifications** ;
+vous pouvez aussi en choisir d'autres. Sans modèle choisi, le plugin envoie son texte d'origine.
+
+| Balise | Mail | Contenu |
+|---|---|---|
+| `##signature.lien##` | demande | L'adresse de la page de signature. |
+| `##signature.documents##` | les deux | Le ou les documents à signer. |
+| `##signature.technicien##` | demande | Le technicien qui envoie la demande. |
+| `##signature.destinataire##` | demande | Le nom du client, s'il est connu (vide sinon). |
+| `##signature.validite##` | demande | La date de fin de validité du lien. |
+| `##signature.rappel##` | demande | Rempli pour une relance : `##IFsignature.rappel##Rappel : ##ENDIFsignature.rappel##`. |
+| `##signature.code##` | code | Le code à 6 chiffres. |
+| `##signature.duree##` | code | La durée de validité du code, en minutes. |
+| `##ticket.id##`, `##ticket.title##` | les deux | Le numéro et le titre du ticket. |
+
+{: .note }
+Ces réglages sont **communs aux plugins RP et Gestion** : modifiés dans l'un, ils valent pour l'autre. Avec un seul
+des deux plugins, ils se règlent dans sa configuration.
+
 ## Configuration Mail
 
 ![Configuration Mail](../images/admin_config_mail.png)

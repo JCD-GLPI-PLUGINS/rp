@@ -9,7 +9,7 @@ nav_order: 3
 **Quand :** à la fin d'une intervention, sur place ou au comptoir. Le rapport dit ce que vous avez fait ; le client le
 signe.
 
-**Où :** dans le ticket, onglet **Rapport / Prise en charge**, carte **Rapport d'intervention**, bouton **Générer**,
+**Où :** dans le ticket, onglet **Signatures (rapports)**, carte **Rapport d'intervention**, bouton **Générer**,
 ou le bandeau **Étape suivante**. Sur le téléphone : le bouton flottant du ticket ou la page mobile (voir
 [Sur le téléphone](telephone.md)).
 

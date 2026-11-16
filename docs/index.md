@@ -41,8 +41,8 @@ visite. Pour une assistance à distance, le **rapport hotline**. Avec le plugin 
 
 | GLPI | Version du plugin | Branche |
 |---|---|---|
-| GLPI 11.0.x | 3.3.3 | `GLPI_11` |
-| GLPI 12.0.x | 3.4.1 | `GLPI_12` |
+| GLPI 11.0.x | 3.3.4 | `GLPI_11` |
+| GLPI 12.0.x | 3.4.2 | `GLPI_12` |
 
 Les écrans sont les mêmes dans les deux versions. Les captures de cette documentation viennent d'une instance de
 test : **toutes les données sont fictives** (clients, tickets, matériel, signatures).

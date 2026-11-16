@@ -8,7 +8,7 @@ permalink: /developpeur/
 # Documentation développeur
 
 Pour qui reprend le code du plugin. Clé technique : `rp` (dossier, tables, droits) ; nom affiché : « Rapport » ;
-onglet du ticket : « Rapport / Prise en charge » ; menus : *Gestion → Rapport PDF* et *Outils → Signature*.
+onglet du ticket : « Signatures (rapports) » ; menus : *Gestion → Rapports d'intervention* et *Outils → Signature*.
 
 | Page | Contenu |
 |---|---|

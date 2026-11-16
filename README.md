@@ -18,13 +18,15 @@ RP est un plugin pour GLPI qui produit, depuis le ticket, les documents remis au
 - **Rapport d'atelier** : la réparation, signée par le technicien, avec un QR code pour faire signer la livraison.
 - **Sur le téléphone** : page mobile du ticket, boutons flottants, scanner, signatures gardées sans réseau.
 - **Envoi et export** : PDF envoyé au client par mail, rapports de plusieurs tickets en une archive ZIP, API pour les applications.
+- **Signature à distance** : le client signe le rapport depuis un lien reçu par e-mail, avec un code de validation, sans compte GLPI.
+- **Preuve de signature** : chaque signature garde sa preuve (signataire, date, appareil, empreinte du PDF, journal des étapes), avec sa référence imprimée sur le PDF.
 
 ## Versions
 
 | GLPI | Branche | Version du plugin | Téléchargement |
 |---|---|---|---|
-| 12.0.x | `GLPI_12` | 3.4.1 | pas encore publiée |
-| 11.0 à 11.2 | `GLPI_11` | 3.3.3 | `rp-GLPI_11-3.3.3` |
+| 12.0.x | `GLPI_12` | 3.4.2 | `rp-GLPI_12-3.4.2` |
+| 11.0 à 11.2 | `GLPI_11` | 3.3.4 | `rp-GLPI_11-3.3.4` |
 | 10.0 à 10.2 | `GLPI_10` | 3.1.1 (figée) | `rp-3.1.1` |
 
 Prenez la version qui correspond à votre GLPI : une version prévue pour une série de GLPI ne s'installe pas sur une autre.
@@ -46,7 +48,7 @@ Pour une mise à jour, les droits et les réglages, suivez le [guide administrat
 
 ## Documentation
 
-- [Guide utilisateur](docs/utilisateur/index.md) : fiche, rapport d'intervention, hotline, atelier et livraison, téléphone, signature du technicien
+- [Guide utilisateur](docs/utilisateur/index.md) : fiche, rapport d'intervention, hotline, atelier et livraison, téléphone, signature du technicien, signature à distance, preuves de signature
 - [Guide administrateur](docs/administrateur/index.md) : installation, droits, accès individuels, réglages des PDF, chartes, mails, API, dépannage
 - [Documentation développeur](docs/developpeur/index.md) : architecture, flux de génération, données, tests, différences entre GLPI 11 et GLPI 12
 - [Journal des modifications](CHANGELOG.md)

@@ -22,8 +22,9 @@ nav_order: 2
 | **Rapport d'atelier** | Voir la carte, et les rapports d'intervention qui concluent l'atelier | Régénérer | Générer ; ouvre aussi la production du rapport d'intervention qui conclut l'atelier | Supprimer définitivement |
 | **Interface mobile (QR code)** | Boutons de signature de la page mobile | | | |
 | **Partage du lien mobile depuis le ticket** | Champ *Lien mobile* du ticket et lien dans le message de création | | | |
-| **Liste des rapports (tableau)** | **Gestion → Rapport PDF** | Modifier une ligne (signataire, mail) | | Supprimer une ligne |
+| **Liste des rapports (tableau)** | **Gestion → Rapports d'intervention** | Corriger une ligne par l'action de masse **Modifier** de la liste (signataire, mail, « Envoyé par email », date, type de rapport, entité), **Renvoyer par mail** | | Supprimer une ligne |
 | **Supervision des rapports en attente** | Compteurs *Ateliers sans rapport d'intervention* | | | |
+| **Signature à distance** | Trois cases : *Suivre les demandes* (liste **Signatures à distance**), *Envoyer, relancer, annuler* (bouton **Faire signer à distance**) et *Supprimer* (**Supprimer définitivement** dans la liste, pour les demandes annulées, expirées ou refusées ; donnée d'office aux profils qui suppriment déjà des lignes de la liste des rapports) | | | |
 | **Boutons flottants** | Deux cases : *Bouton d'accueil (scanner / rechercher)* et *Bouton sur les tickets* | | | |
 | **Signature technicien** | Voir sa signature | La modifier | La créer | La supprimer |
 
@@ -31,6 +32,9 @@ Sous la grille, l'écran rappelle le sens de chaque case.
 
 **Supervision des rapports en attente** est fermée par défaut, même pour le profil qui installe : elle montre les
 ateliers de toutes les entités visibles. Le droit de configurer le plugin l'ouvre aussi.
+
+**Signature à distance** est donnée d'office, à sa création, aux profils qui créent déjà des rapports
+d'intervention ou des rapports hotline : décochez-la pour les profils qui ne doivent pas en envoyer.
 
 Les deux colonnes *Bouton d'accueil* et *Bouton sur les tickets* ne servent qu'à la ligne **Boutons flottants** :
 GLPI affiche les libellés propres à une ligne comme des colonnes de la grille.
@@ -41,7 +45,7 @@ GLPI affiche les libellés propres à une ligne comme des colonnes de la grille.
 |---|---|
 | Technicien | Fiche, Rapport d'intervention, Rapport hotline : Lecture + Créer (+ Mettre à jour pour régénérer) ; Interface mobile ; Partage du lien mobile ; Boutons flottants ; Signature technicien |
 | Technicien d'atelier | Comme le technicien, plus **Rapport d'atelier** : Lecture + Créer |
-| Hotline | Rapport hotline : Lecture + Créer ; Liste des rapports : Lecture |
+| Hotline | Rapport hotline : Lecture + Créer ; Liste des rapports : Lecture ; Signature à distance |
 | Responsable | Liste des rapports ; Supervision des rapports en attente ; Export massif |
 | Administrateur | Tout, dont Configuration du plugin et les droits Purger |
 

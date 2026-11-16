@@ -10,7 +10,7 @@ nav_order: 5
 le technicien d'atelier, automatiquement. Le client, lui, signera le **rapport d'intervention** quand il récupérera
 son matériel.
 
-**Où :** dans le ticket, onglet **Rapport / Prise en charge**, carte **Rapport d'atelier**, bouton **Générer**.
+**Où :** dans le ticket, onglet **Signatures (rapports)**, carte **Rapport d'atelier**, bouton **Générer**.
 
 ## 1. Que devient le matériel ?
 
