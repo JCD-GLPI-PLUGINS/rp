@@ -30,6 +30,8 @@ L'installation crée :
 
 - les tables du plugin (voir [Données](../developpeur/donnees.md)) ;
 - le gabarit de notification **Rapport PDF**, utilisé pour le mail au client ;
+- le droit **Signature à distance**, ses deux modèles de notification (demande de signature, code de validation) et
+  la tâche automatique **esign** (relances, expiration des liens) ;
 - les dossiers des PDF dans `files/_plugins/rp/` : `fiches`, `rapports`, `rapportsHotline`, `rapportsPreparation`,
   `rapportsMass` et `logo`. Chaque PDF est rangé par année et par mois : `rapports/2026/novembre/…` ;
 - les droits du plugin pour le profil qui installe.
@@ -53,10 +55,14 @@ jour.
 {: .note }
 > Les anciennes versions créaient un gabarit **Rapport PDF** de plus à chaque mise à jour. Corrigé depuis la 3.3.3
 > (GLPI 11) et la 3.4.1 (GLPI 12) ; les doublons déjà créés se suppriment à la main dans **Configuration →
-> Notifications → Gabarits de notification** s'ils ne servent à rien.
+> Notifications → Modèles de notifications** s'ils ne servent à rien.
 
 ## Désinstaller
 
 **Configuration → Plugins → Désinstaller** supprime les tables du plugin (réglages, chartes, signatures des
 techniciens, historique des rapports), ses droits et son gabarit de notification. Les **PDF déjà produits restent**
 dans les documents des tickets.
+
+Les **preuves de signature** et le suivi des demandes à distance ne sont pas supprimés non plus : leurs trois tables
+(`glpi_plugin_rp_proofs`, `glpi_plugin_rp_proofevents`, `glpi_plugin_rp_signrequests`) restent dans la base, et une
+réinstallation les retrouve.

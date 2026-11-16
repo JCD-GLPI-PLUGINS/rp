@@ -45,7 +45,10 @@ En bas de la fenêtre, comme pour la fiche de prise en charge :
 3. **Mail client** : **Envoyer le PDF par email** à l'adresse choisie.
 4. **Signature du PDF**.
 
-![La signature du client](../images/signature.png)
+![La signature du client, et le bouton Faire signer à distance](../images/signature_rapport.png)
+
+Le client n'est pas en face de vous ? **Faire signer à distance**, à droite de l'adresse, lui envoie un lien pour
+signer depuis son téléphone ou son ordinateur : voir [Faire signer à distance](signature-a-distance.md).
 
 Un voile *Signature en cours, veuillez patienter…* couvre l'écran le temps de produire le PDF : ne cliquez pas une
 seconde fois. Le PDF s'ouvre ensuite dans un nouvel onglet ; quand vous revenez sur le ticket, la page se met à jour

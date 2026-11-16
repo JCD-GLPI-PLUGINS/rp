@@ -64,7 +64,7 @@ Il n'a besoin ni d'un compte GLPI, ni d'une application : un navigateur suffit, 
    affiché, et il peut le télécharger.
 
 Sur le PDF, le cadre du client porte son nom, sa signature suivie de la mention « Signature électronique » (on
-voit ainsi qu'elle a été donnée à distance), et la date et l'heure : « Signature (15/11/2026 19:53) ».
+voit ainsi qu'elle a été donnée à distance), et la date et l'heure : « Signature (16/11/2026 14:36) ».
 
 Un rapport hotline signé à distance ne porte qu'un cadre de signature : celui du client.
 

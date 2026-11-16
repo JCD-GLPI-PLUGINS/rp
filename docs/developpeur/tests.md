@@ -51,5 +51,5 @@ export massif) avant toute mise en production, puis en comparant le journal `php
 1. Monter `PLUGIN_RP_VERSION` dans `setup.php` et écrire la section du `CHANGELOG.md`.
 2. Si la base change : ajouter le script de migration dans `install/` et son appel dans `hook.php`, garder la mise à
    jour rejouable.
-3. Pousser sur la branche, attendre la CI verte, puis créer la release (`rp-GLPI_11-x.y.z` ou la série GLPI 12) avec
+3. Pousser sur la branche, attendre la CI verte, puis créer la release (`rp-GLPI_11-x.y.z` ou `rp-GLPI_12-x.y.z`) avec
    l'archive du dossier `rp`.

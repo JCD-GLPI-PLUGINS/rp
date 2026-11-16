@@ -36,17 +36,18 @@ ateliers de toutes les entités visibles. Le droit de configurer le plugin l'ouv
 **Signature à distance** est donnée d'office, à sa création, aux profils qui créent déjà des rapports
 d'intervention ou des rapports hotline : décochez-la pour les profils qui ne doivent pas en envoyer.
 
-Les deux colonnes *Bouton d'accueil* et *Bouton sur les tickets* ne servent qu'à la ligne **Boutons flottants** :
+Certaines colonnes ne servent qu'à une ligne : *Bouton d'accueil* et *Bouton sur les tickets* pour **Boutons
+flottants** ; *Suivre les demandes*, *Envoyer, relancer, annuler* et *Supprimer* pour **Signature à distance**.
 GLPI affiche les libellés propres à une ligne comme des colonnes de la grille.
 
 ## Droits conseillés
 
 | Profil | Ce qu'il lui faut |
 |---|---|
-| Technicien | Fiche, Rapport d'intervention, Rapport hotline : Lecture + Créer (+ Mettre à jour pour régénérer) ; Interface mobile ; Partage du lien mobile ; Boutons flottants ; Signature technicien |
+| Technicien | Fiche, Rapport d'intervention, Rapport hotline : Lecture + Créer (+ Mettre à jour pour régénérer) ; Interface mobile ; Partage du lien mobile ; Boutons flottants ; Signature technicien ; Signature à distance : Envoyer, relancer, annuler |
 | Technicien d'atelier | Comme le technicien, plus **Rapport d'atelier** : Lecture + Créer |
-| Hotline | Rapport hotline : Lecture + Créer ; Liste des rapports : Lecture ; Signature à distance |
-| Responsable | Liste des rapports ; Supervision des rapports en attente ; Export massif |
+| Hotline | Rapport hotline : Lecture + Créer ; Liste des rapports : Lecture ; Signature à distance : Envoyer, relancer, annuler |
+| Responsable | Liste des rapports ; Supervision des rapports en attente ; Export massif ; Signature à distance : Suivre les demandes, Supprimer |
 | Administrateur | Tout, dont Configuration du plugin et les droits Purger |
 
 ## Accès individuels par utilisateur
