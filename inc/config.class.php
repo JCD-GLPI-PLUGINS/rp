@@ -41,6 +41,13 @@ class PluginRpConfig extends CommonDBTM {
          echo "</table></div></div></div>";
       };
 
+      // Signature à distance : interrupteur et modèles de mail (réglages communs avec le plugin Gestion).
+      if (class_exists('PluginRpProof') && PluginRpProof::ready()) {
+         $openCard(__('Signature à distance', 'rp'));
+         PluginRpProof::showConfig('table');
+         $closeCard();
+      }
+
       $openCard(__('Configuration Mail', 'rp'));
          echo "<tr class='tab_bg_1'>";
          echo "<td> Gabarit : Modèle de notifications </td>";

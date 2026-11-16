@@ -9,12 +9,15 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
    // Droit dédié au tableau des rapports (menu Outils) : READ / UPDATE / PURGE
    static $rightname = "plugin_rp_liste";
 
+   /** Toute modification d'une ligne (action de masse « Modifier ») s'écrit dans l'onglet Historique de la fiche. */
+   public $dohistory = true;
+
    static function getIcon() {
       return "fa-solid fa-file";
    }
 
    static function getTypeName($nb = 0) {
-      return _n('Rapport / Prise en charge', 'Rapport / Prise en charge', $nb, 'rp');
+      return _n('Rapport', 'Rapports', $nb, 'rp');
    }
 
    /**
@@ -40,9 +43,26 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
       ];
    }
 
+   /**
+    * Titre de la fiche : le nom du PDF du rapport (la table n'a pas de colonne `name`, GLPI affichait « N/A »).
+    */
+   protected function computeFriendlyName() {
+      $doc_id = (int)($this->fields['id_documents'] ?? 0);
+      if ($doc_id > 0) {
+         $doc = new Document();
+         if ($doc->getFromDB($doc_id) && (string)$doc->fields['filename'] !== '') {
+            return (string)preg_replace('/\.pdf$/i', '', (string)$doc->fields['filename']);
+         }
+      }
+      $ticket_id = (int)($this->fields['id_ticket'] ?? 0);
+      return $ticket_id > 0 ? 'Ticket ' . $ticket_id : '';
+   }
+
    function defineTabs($options = []) {
       $ong = [];
       $this->addDefaultFormTab($ong);
+      // Comme la fiche d'un bon de livraison : Historique, puis « Preuve » (ajouté par PluginRpProof).
+      $this->addStandardTab(Log::class, $ong, $options);
       return $ong;
    }
 
@@ -167,13 +187,17 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
     */
    static function getMenuContent() {
       $menu = [
-         'title' => __('Rapport PDF', 'rp'),
+         'title' => __("Rapports d'intervention", 'rp'),
          'page'  => PLUGIN_RP_NOTFULL_WEBDIR . '/front/cridetail.php',
          'icon'  => self::getIcon(),
          'links' => [
             'search' => PLUGIN_RP_NOTFULL_WEBDIR . '/front/cridetail.php',
          ],
       ];
+      // Suivi des demandes de signature à distance (liste native), dans l'en-tête de la liste des rapports.
+      if (class_exists('PluginRpProof') && PluginRpProof::ready() && PluginRpProof::canFollow()) {
+         $menu['links']['Signatures à distance'] = PLUGIN_RP_NOTFULL_WEBDIR . '/front/signrequest.php';
+      }
       return $menu;
    }
 
@@ -205,7 +229,8 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          'name'          => __('Type de rapport', 'rp'),
          'datatype'      => 'specific',
          'searchtype'    => ['equals', 'notequals'],
-         'massiveaction' => false,
+         // Modifiable par l'action de masse « Modifier » de la liste (droit Mise à jour), comme les champs suivants.
+         'massiveaction' => true,
       ];
 
       // NB : id_ticket / id_documents ne suivent pas la convention de nommage des
@@ -228,7 +253,7 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          'field'         => 'date',
          'name'          => __('Date de création'),
          'datatype'      => 'datetime',
-         'massiveaction' => false,
+         'massiveaction' => true,
       ];
 
       $tab[] = [
@@ -255,7 +280,7 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          'field'         => 'send_mail',
          'name'          => __('Envoyé par email', 'rp'),
          'datatype'      => 'bool',
-         'massiveaction' => false,
+         'massiveaction' => true,
       ];
 
       $tab[] = [
@@ -285,6 +310,19 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          'field'         => 'completename',
          'name'          => Entity::getTypeName(1),
          'datatype'      => 'dropdown',
+         'massiveaction' => true,
+      ];
+
+      // Colonne « Preuve » : référence de la preuve de signature, qui ouvre l'onglet « Preuve » de la fiche.
+      // Rendu par plugin_rp_giveItem() (PluginRpProof::listCell).
+      $tab[] = [
+         'id'            => '15',
+         'table'         => $this->getTable(),
+         'field'         => 'id',
+         'name'          => __('Preuve', 'rp'),
+         'datatype'      => 'specific',
+         'nosearch'      => true,
+         'nosort'        => true,
          'massiveaction' => false,
       ];
 
@@ -349,8 +387,10 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
 
    /**
     * Fiche d'une ligne du tableau (front/cridetail.form.php).
-    * Lecture pour tous les détenteurs du droit liste ; seuls nameclient, email
-    * et send_mail sont modifiables (le document signé n'est jamais altéré).
+    * Lecture pour tous les détenteurs du droit liste. Rien ne se modifie ici : signataire, e-mail, « envoyé par
+    * e-mail », date, type de rapport et entité se corrigent par l'action de masse « Modifier » de la liste (droit
+    * Mise à jour), et chaque changement s'écrit dans l'historique de la fiche. Le document signé et sa preuve ne
+    * sont jamais altérés.
     */
    function showForm($ID, array $options = []) {
       global $DB;
@@ -361,72 +401,86 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
       $canedit = self::canUpdate();
       $labels  = self::getTypeLabels();
 
+      /*
+       * Même présentation que la fiche d'un bon de livraison (plugin Gestion) : une information par ligne, le
+       * lien du document à droite, puis la ligne « Informations sur le document » avec le bouton au nom du
+       * document et « Renvoyer par mail ».
+       */
+      global $CFG_GLPI;
+      $doc_id   = (int)$this->fields['id_documents'];
+      $doc_row  = $doc_id > 0
+         ? $DB->request(['SELECT' => ['filename'], 'FROM' => 'glpi_documents', 'WHERE' => ['id' => $doc_id], 'LIMIT' => 1])->current()
+         : null;
+      $doc_name = $doc_row ? (string)preg_replace('/\.pdf$/i', '', (string)$doc_row['filename']) : '';
+      $doc_url  = $CFG_GLPI['root_doc'] . "/front/document.send.php?docid=$doc_id";
+      $tk_id    = (int)$this->fields['id_ticket'];
+      $tk_row   = $DB->request(['SELECT' => ['name'], 'FROM' => 'glpi_tickets', 'WHERE' => ['id' => $tk_id], 'LIMIT' => 1])->current();
+
+      echo "<tr class='tab_bg_1'>";
+      echo "<td>" . __('Nom du document :', 'rp') . "</td>";
+      echo "<td>" . ($doc_row ? htmlspecialchars($doc_name, ENT_QUOTES) : "<span class='text-muted'>" . __('Document supprimé', 'rp') . "</span>") . "</td>";
+      echo "<td>" . ($doc_row ? "<a href='" . $doc_url . "' target='_blank'><strong>" . __('Voir le Document', 'rp') . "</strong></a>" : '') . "</td>";
+      echo "</tr>";
+
       echo "<tr class='tab_bg_1'>";
       echo "<td>" . __('Type de rapport', 'rp') . "</td>";
-      echo "<td>" . ($labels[(int)$this->fields['type']] ?? '-') . "</td>";
-      echo "<td>" . __('Ticket') . "</td>";
-      echo "<td><a href='" . Ticket::getFormURLWithID((int)$this->fields['id_ticket']) . "'>#" . sprintf('%07d', (int)$this->fields['id_ticket']) . "</a></td>";
+      echo "<td>" . ($labels[(int)$this->fields['type']] ?? '-') . "</td><td></td>";
+      echo "</tr>";
+
+      echo "<tr class='tab_bg_1'>";
+      echo "<td><a href='" . Ticket::getFormURLWithID($tk_id) . "'>" . sprintf(__('Ticket ID : %d', 'rp'), $tk_id) . "</a></td>";
+      echo "<td>" . htmlspecialchars((string)($tk_row['name'] ?? ''), ENT_QUOTES) . "</td><td></td>";
       echo "</tr>";
 
       echo "<tr class='tab_bg_1'>";
       echo "<td>" . __('Date de création') . "</td>";
-      echo "<td>" . Html::convDateTime($this->fields['date']) . "</td>";
+      echo "<td>" . Html::convDateTime($this->fields['date']) . "</td><td></td>";
+      echo "</tr>";
+
+      echo "<tr class='tab_bg_1'>";
       echo "<td>" . __('Technicien', 'rp') . "</td>";
-      echo "<td>" . getUserName((int)$this->fields['users_id']) . "</td>";
+      echo "<td>" . getUserName((int)$this->fields['users_id']) . "</td><td></td>";
       echo "</tr>";
 
       echo "<tr class='tab_bg_1'>";
       echo "<td>" . __('Nom du signataire', 'rp') . "</td>";
-      echo "<td>";
-      if ($canedit) {
-         echo Html::input('nameclient', ['value' => $this->fields['nameclient'], 'maxlength' => 255]);
-      } else {
-         echo htmlspecialchars((string)$this->fields['nameclient'], ENT_QUOTES);
-      }
-      echo "</td>";
+      echo "<td>" . htmlspecialchars((string)$this->fields['nameclient'], ENT_QUOTES) . "</td><td></td>";
+      echo "</tr>";
+
+      echo "<tr class='tab_bg_1'>";
       echo "<td>" . _n('Email', 'Emails', 1) . "</td>";
-      echo "<td>";
-      if ($canedit) {
-         echo Html::input('email', ['value' => $this->fields['email'], 'maxlength' => 255]);
-      } else {
-         echo htmlspecialchars((string)$this->fields['email'], ENT_QUOTES);
-      }
-      echo "</td>";
+      echo "<td>" . htmlspecialchars((string)$this->fields['email'], ENT_QUOTES) . "</td><td></td>";
       echo "</tr>";
 
       echo "<tr class='tab_bg_1'>";
       echo "<td>" . __('Envoyé par email', 'rp') . "</td>";
-      echo "<td>";
-      if ($canedit) {
-         Dropdown::showYesNo('send_mail', (int)$this->fields['send_mail']);
-      } else {
-         echo Dropdown::getYesNo((int)$this->fields['send_mail']);
-      }
-      echo "</td>";
-      echo "<td>" . Document::getTypeName(1) . "</td>";
-      echo "<td>";
-      $doc_id = (int)$this->fields['id_documents'];
-      if ($doc_id > 0) {
-         $doc_row = $DB->request([
-            'SELECT' => ['filename'],
-            'FROM'   => 'glpi_documents',
-            'WHERE'  => ['id' => $doc_id],
-            'LIMIT'  => 1,
-         ])->current();
-         if ($doc_row) {
-            global $CFG_GLPI;
-            echo "<a class='btn btn-sm btn-outline-secondary me-2' href='" . $CFG_GLPI['root_doc'] . "/front/document.send.php?docid=$doc_id' target='_blank'><i class='far fa-file-pdf me-1'></i>" . __('Ouvrir', 'rp') . "</a>";
-            echo "<a href='" . Document::getFormURLWithID($doc_id) . "'>" . htmlspecialchars((string)$doc_row['filename'], ENT_QUOTES) . "</a>";
-         } else {
-            echo "<span class='text-muted'>" . __('Document supprimé', 'rp') . "</span>";
-         }
-      } else {
-         echo "-";
-      }
-      echo "</td>";
+      echo "<td>" . Dropdown::getYesNo((int)$this->fields['send_mail']) . "</td><td></td>";
       echo "</tr>";
 
-      $this->showFormButtons($options + ['candel' => false]);
+      echo "<tr class='tab_bg_1'><td></td></tr>";
+      echo "<tr class='tab_bg_1'><td></td></tr>";
+
+      if ($doc_row) {
+         $rp_signed = in_array((int)$ID, self::getSignedRowIds($tk_id), true);
+         echo "<tr class='tab_bg_1'>";
+         echo "<td>" . ($rp_signed
+            ? __('Informations sur le document <strong>Signé</strong> :', 'rp')
+            : __('Informations sur le document :', 'rp')) . "</td>";
+         echo "<td>";
+         echo "<a class='btn btn-secondary me-1' href='" . $doc_url . "' target='_blank' title='" . __s('Ouvrir le rapport PDF', 'rp') . "'>"
+            . htmlspecialchars($doc_name, ENT_QUOTES) . "</a>";
+         if ($canedit && class_exists('PluginRpProof')) {
+            echo "<button type='button' class='btn btn-outline-primary' data-bs-toggle='modal' data-bs-target='#rp-resend-mail-" . (int)$ID . "'>" . __('Renvoyer par mail', 'rp') . "</button>";
+         }
+         echo "</td><td></td></tr>";
+      }
+
+      // Plus rien à enregistrer sur cette fiche : pas de bouton « Sauvegarder ».
+      $this->showFormButtons($options + ['candel' => false, 'canedit' => false]);
+      // Fenêtre « Renvoyer par mail » : posée APRÈS le formulaire de la fiche (deux formulaires ne s'imbriquent pas).
+      if ($canedit && class_exists('PluginRpProof') && (int)$this->fields['id_documents'] > 0) {
+         echo PluginRpProof::resendModal((int)$ID, (string)$this->fields['email']);
+      }
       return true;
    }
 
@@ -444,12 +498,12 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          switch ($item->getType()) {
             case 'Ticket' :
                if ($_SESSION['glpishow_count_on_tabs']) {
-                  return self::createTabEntry(self::getTypeName($nb), $nb);
+                  return self::createTabEntry(__('Signatures (rapports)', 'rp'), $nb);
                } else {
-                  return self::getTypeName($nb);
+                  return __('Signatures (rapports)', 'rp');
                }
             default :
-               return self::getTypeName($nb);
+               return __('Signatures (rapports)', 'rp');
          }
       }
       return '';
@@ -471,6 +525,10 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
 
    static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0) {
       global $CFG_GLPI, $DB;
+         // Demandes de signature à distance en attente (Relancer, Annuler) : rien s'il n'y en a pas.
+         if (class_exists('PluginRpProof')) {
+            PluginRpProof::showPendingForTicket((int)$item->getField('id'));
+         }
          self::addReports($item, $item->getField('id'));
       return true;
    }
@@ -576,7 +634,35 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
       foreach (self::getSignedRows($ticket_id) as $row) {
          $found[(int)$row['type']] = true;
       }
+      // Rapport hotline : signé quand le client l'a signé à distance.
+      if (self::getRemoteSignedHotlineRows($ticket_id) !== []) {
+         $found[2] = true;
+      }
       return array_keys($found);
+   }
+
+   /**
+    * Rapports hotline signés À DISTANCE par le client : une preuve de signature existe (PluginRpProof).
+    *
+    * Le rapport hotline n'est pas dans getSignatureTypes() : produit par le technicien, il ne porte pas de
+    * signature de client. Signé à distance, il en porte une — et c'est la preuve qui le dit, pas un champ.
+    */
+   static function getRemoteSignedHotlineRows(int $ticket_id): array {
+      global $DB;
+      static $cache = [];
+      if (isset($cache[$ticket_id])) {
+         return $cache[$ticket_id];
+      }
+      $rows = [];
+      if ($ticket_id > 0 && class_exists('PluginRpProof') && PluginRpProof::ready()
+          && (PluginRpAccess::canUse('rapport_hotline', READ) || PluginRpAccess::canUse('rapport_hotline', CREATE))) {
+         foreach ($DB->request(['FROM' => 'glpi_plugin_rp_cridetails', 'WHERE' => ['id_ticket' => $ticket_id, 'type' => 2], 'ORDER' => ['date DESC']]) as $row) {
+            if (PluginRpProof::proofsOfItem((int)$row['id'], (int)$row['id_documents']) !== []) {
+               $rows[] = $row;
+            }
+         }
+      }
+      return $cache[$ticket_id] = $rows;
    }
 
 
@@ -861,6 +947,10 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
       foreach (self::getSignedRows($ticket_id) as $row) {
          $ids[] = (int)$row['id'];
       }
+      // Rapport hotline : signé quand le client l'a signé à distance.
+      foreach (self::getRemoteSignedHotlineRows($ticket_id) as $row) {
+         $ids[] = (int)$row['id'];
+      }
       return $ids;
    }
 
@@ -1026,7 +1116,8 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
 
          echo "      <div class='text-secondary small mt-1'>";
          $signer = trim((string)($row['nameclient'] ?? ''));
-         echo $def['signer'] . ' : <strong>'
+         // Rapport hotline signé à distance : c'est le client qui a signé, pas le technicien.
+         echo (($is_signed && (int)($row['type'] ?? -1) === 2) ? __('Signataire', 'rp') : $def['signer']) . ' : <strong>'
             . ($signer !== '' ? htmlspecialchars($signer, ENT_QUOTES) : '-') . '</strong>';
          if ($def['email']) {
             $email = trim((string)($row['email'] ?? ''));

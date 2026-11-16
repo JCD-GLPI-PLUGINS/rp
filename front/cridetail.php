@@ -21,7 +21,7 @@ Session::checkLoginUser();
 Session::checkRight('plugin_rp_liste', READ);
 
 Html::header(
-   __('Rapport PDF', 'rp'),
+   __("Rapports d'intervention", 'rp'), // titre de la page, comme l'entrée du menu
    $_SERVER['PHP_SELF'],
    'management',
    'PluginRpCriDetail'
@@ -138,13 +138,15 @@ $url_signed = $self_url . '?reset=reset'
    . '&criteria[1][link]=AND&criteria[1][field]=2&criteria[1][searchtype]=notequals&criteria[1][value]=2'
    . '&criteria[2][link]=AND&criteria[2][field]=2&criteria[2][searchtype]=notequals&criteria[2][value]=3';
 
+// En haut, ce qui se suit au quotidien ; les compteurs par type (« more ») vont dans le volet replié à gauche du
+// tableau.
 $stat_cards = [
    ['url' => $self_url . '?reset=reset', 'label' => __('Tous les rapports', 'rp'),        'count' => $nb_total,      'color' => 'primary',   'icon' => 'ti ti-list'],
    ['url' => $url_signed,                'label' => __('Signés par le client', 'rp'),     'count' => $nb_signed,     'color' => 'green',     'icon' => 'ti ti-signature'],
-   ['url' => $url_type(1),               'label' => __("Rapports d'intervention", 'rp'),  'count' => $nb_by_type[1], 'color' => 'success',   'icon' => 'ti ti-file-check'],
-   ['url' => $url_type(2),               'label' => __('Rapports hotline', 'rp'),         'count' => $nb_by_type[2], 'color' => 'warning',   'icon' => 'ti ti-headset'],
-   ['url' => $url_type(3),               'label' => __("Rapports d'atelier", 'rp'),  'count' => $nb_by_type[3], 'color' => 'purple',    'icon' => 'ti ti-tools'],
-   ['url' => $url_type(0),               'label' => __('Fiches de prise en charge', 'rp'), 'count' => $nb_by_type[0], 'color' => 'azure',     'icon' => 'ti ti-file-text'],
+   ['url' => $url_type(1),               'label' => __("Rapports d'intervention", 'rp'),  'count' => $nb_by_type[1], 'color' => 'success',   'icon' => 'ti ti-file-check', 'more' => true],
+   ['url' => $url_type(2),               'label' => __('Rapports hotline', 'rp'),         'count' => $nb_by_type[2], 'color' => 'warning',   'icon' => 'ti ti-headset', 'more' => true],
+   ['url' => $url_type(3),               'label' => __("Rapports d'atelier", 'rp'),  'count' => $nb_by_type[3], 'color' => 'purple',    'icon' => 'ti ti-tools', 'more' => true],
+   ['url' => $url_type(0),               'label' => __('Fiches de prise en charge', 'rp'), 'count' => $nb_by_type[0], 'color' => 'azure',     'icon' => 'ti ti-file-text', 'more' => true],
 ];
 
 if ($rp_can_supervise) {
@@ -195,10 +197,19 @@ if ($rp_can_supervise) {
    ];
 }
 
+// Signatures à distance en attente : la vignette ouvre la liste de suivi.
+if (class_exists('PluginRpProof') && ($rp_esign_card = PluginRpProof::statCard()) !== null) {
+   $stat_cards[] = $rp_esign_card;
+}
+
 echo '<div class="card mb-2" id="rpReportStatsBar">';
 echo '<div class="card-body py-2 px-3 d-flex flex-wrap align-items-center">';
 $first = true;
+$rp_side_cards = array_values(array_filter($stat_cards, static fn(array $c): bool => !empty($c['more'])));
 foreach ($stat_cards as $c) {
+   if (!empty($c['more'])) {
+      continue;
+   }
    if (!$first) {
       echo '<div class="vr mx-3 my-1"></div>';
    }
@@ -219,6 +230,75 @@ foreach ($stat_cards as $c) {
 }
 echo '</div></div>';
 
+// Colonne « Preuve » : ajoutée une fois aux colonnes par défaut de la liste.
+if (class_exists('PluginRpProof')) {
+   PluginRpProof::ensureListColumn();
+}
+/*
+ * Volet des compteurs par type, À GAUCHE du tableau (même présentation que les écrans de Print Gestion) : plié,
+ * une colonne d'icônes avec leur nombre ; déplié, le libellé en plus. L'état est retenu dans ce navigateur.
+ * La liste reste celle de GLPI, entière : le volet est glissé dans sa rangée, juste avant le tableau.
+ */
+$rp_side_html = '';
+if (!empty($rp_side_cards)) {
+   $rp_esc = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+   $rp_side_html = "<style>"
+      . ".rp-stats-side .card { width: 3.6rem; transition: width .15s; }"
+      . ".rp-stats-side.is-open .card { width: 14rem; }"
+      . ".rp-stats-side:not(.is-open) .rp-side-text { display: none !important; }"
+      . ".rp-stats-side .list-group-item { padding: .5rem .55rem; }"
+      . ".rp-stats-side:not(.is-open) .list-group-item { flex-direction: column; justify-content: center; gap: .2rem !important; }"
+      . ".rp-stats-side.is-open .rp-side-count { display: none !important; }"
+      . ".rp-side-count { font-size: .8rem; line-height: 1; }"
+      . "</style>"
+      . "<div class='col-auto align-self-start rp-stats-side mb-3' id='rpReportStatsSide'>"
+      . "<div class='card d-flex flex-column'><div class='list-group list-group-flush'>";
+   foreach ($rp_side_cards as $c) {
+      $rp_side_html .= "<a href='" . $rp_esc($c['url']) . "' class='list-group-item list-group-item-action d-flex align-items-center gap-2 border-0'"
+         . " title='" . $rp_esc($c['label'] . ' : ' . (int)$c['count']) . "'>"
+         . "<span class='avatar avatar-sm bg-" . $rp_esc($c['color']) . "-lt flex-shrink-0'><i class='" . $rp_esc($c['icon']) . "'></i></span>"
+         . "<span class='rp-side-count " . ((int)$c['count'] > 0 ? 'fw-bold' : 'text-muted') . "'>" . (int)$c['count'] . "</span>"
+         . "<span class='rp-side-text d-flex flex-column lh-sm text-nowrap'>"
+         . "<span class='h3 fw-bold mb-0'>" . (int)$c['count'] . "</span>"
+         . "<span class='text-muted small'>" . $rp_esc($c['label']) . "</span></span></a>";
+   }
+   $rp_side_html .= "</div>"
+      . "<button type='button' class='btn btn-sm btn-ghost-secondary m-2 d-flex align-items-center justify-content-center'"
+      . " data-rp-stats-side='1' aria-expanded='false' title='" . $rp_esc(__('Plier ou déplier les compteurs par type', 'rp')) . "'>"
+      . "<i class='ti ti-chevrons-right'></i><span class='rp-side-text ms-1'>" . $rp_esc(__('Réduire', 'rp')) . "</span>"
+      . "</button></div></div>"
+      // Plier / déplier. GLPI peut recharger la zone du tableau, ce qui rejoue ce script : un seul écouteur pour
+      // la page, l'état ré-appliqué au volet.
+      . "<script>(function () {\n"
+      . "  var id = 'rpReportStatsSide', key = 'rp-stats-open-' + id;\n"
+      . "  var st = window.rpStatsSide;\n"
+      . "  if (!st) {\n"
+      . "    var open = false; try { open = window.localStorage.getItem(key) === '1'; } catch (e) {}\n"
+      . "    st = window.rpStatsSide = { open: open };\n"
+      . "    document.addEventListener('click', function (e) {\n"
+      . "      var b = e.target.closest ? e.target.closest('[data-rp-stats-side]') : null;\n"
+      . "      if (!b) { return; }\n"
+      . "      st.open = !st.open;\n"
+      . "      try { window.localStorage.setItem(key, st.open ? '1' : '0'); } catch (err) {}\n"
+      . "      st.show();\n"
+      . "    });\n"
+      . "  }\n"
+      . "  st.show = function () {\n"
+      . "    var panel = document.getElementById(id);\n"
+      . "    if (!panel) { return; }\n"
+      . "    panel.classList.toggle('is-open', st.open);\n"
+      . "    var b = panel.querySelector('[data-rp-stats-side]');\n"
+      . "    if (b) { b.setAttribute('aria-expanded', st.open ? 'true' : 'false'); b.querySelector('i').className = st.open ? 'ti ti-chevrons-left' : 'ti ti-chevrons-right'; }\n"
+      . "  };\n"
+      . "  st.show();\n"
+      . "})();</script>";
+}
+ob_start();
 Search::show('PluginRpCriDetail');
+$rp_list_html = (string)ob_get_clean();
+$rp_list_at   = $rp_side_html !== '' ? strpos($rp_list_html, "<div class='col search-container'") : false;
+echo $rp_list_at !== false
+   ? substr($rp_list_html, 0, $rp_list_at) . $rp_side_html . substr($rp_list_html, $rp_list_at)
+   : ($rp_side_html !== '' ? "<div class='row'>" . $rp_side_html . "</div>" : '') . $rp_list_html;
 
 Html::footer();

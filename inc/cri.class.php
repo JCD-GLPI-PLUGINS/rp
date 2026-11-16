@@ -149,6 +149,15 @@ class PluginRpCri extends CommonDBTM {
          $email = implode(',', $emailsArray);
       }
 
+      /*
+       * Propositions de « Mail client » : s'y ajoutent les demandeurs du ticket ; les domaines exclus dans les
+       * réglages (adresses internes) en sont retirés. Même liste dans les plugins RP et Gestion. Une autre
+       * adresse se saisit toujours librement dans le champ.
+       */
+      if (class_exists('PluginRpProof')) {
+         $email = implode(',', PluginRpProof::clientEmails((int)$ID, array_filter(array_map('trim', explode(',', (string)$email)))));
+      }
+
       
       /*
        * `target="_blank"` : la réponse à cette soumission EST le PDF
@@ -1527,6 +1536,8 @@ class PluginRpCri extends CommonDBTM {
                echo '</div>';
             }
                
+               // Une seule ligne : l'adresse, et à sa droite « Faire signer à distance », à la même hauteur.
+               echo '<div class="esign-mail-row" style="display:flex;align-items:stretch;gap:8px;flex-wrap:wrap">';
                echo '<div class="email-combo-container">';
                   // Input principal (celui qui sera envoyé)
                   echo '<input type="email" id="mail" name="email" class="email-input" value="' . htmlspecialchars($defaultEmail) . '" placeholder="Email du client" onclick="showEmailDropdown()" onfocus="showEmailDropdown()" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">';
@@ -1547,6 +1558,17 @@ class PluginRpCri extends CommonDBTM {
                   
                echo '</div>';
                
+               /*
+                * Signature à distance : le bouton est sur la ligne de l'adresse qu'il utilise, collé à droite.
+                * Rapport d'intervention et rapport hotline seulement — la fiche de prise en charge se signe au
+                * dépôt du matériel, le client est là ; le rapport d'atelier n'est signé par aucun client.
+                */
+               echo '<div style="margin-left:auto;display:flex">';
+               if (class_exists('PluginRpProof') && in_array((string)($_POST['modal'] ?? ''), ['form_rapport', 'form_rapport_hotline'], true)) {
+                  echo PluginRpProof::remoteSlot((int)$ID);
+               }
+               echo '</div>';
+               echo '</div>'; // fin de la ligne « adresse + bouton »
          echo '</div>';
       echo '</div>';
       

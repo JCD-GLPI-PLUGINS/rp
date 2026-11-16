@@ -26,6 +26,10 @@ function pluginRpCheckCSRF(array $data): void {
 if (isset($_POST['update'])) {
    pluginRpCheckCSRF($_POST);
    PluginRpAccess::saveFromPost($_POST);
+   // Réglages de la signature à distance : rangés dans glpi_configs, communs avec le plugin Gestion.
+   if (class_exists('PluginRpProof')) {
+      PluginRpProof::saveConfig($_POST);
+   }
    if (!$config->update($_POST)) {
       Session::addMessageAfterRedirect(
          __('Error during update', 'rp'),
