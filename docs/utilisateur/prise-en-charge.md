@@ -71,5 +71,7 @@ déjà donné ces informations.
 - Une **tâche publique de 5 minutes** reprend le contenu de la fiche dans le ticket, pour garder une trace lisible
   sans ouvrir le PDF. Le mot de passe y est remplacé par *(renseigné, voir la fiche PDF signée)*.
 - Si vous régénérez la fiche dans l'heure, la même tâche est mise à jour au lieu d'en créer une seconde.
+- Tout en bas du PDF, une ligne discrète donne la **référence** de la preuve de signature (voir
+  [Les preuves de signature](preuves.md)).
 
 ![La tâche ajoutée au ticket](../images/tache_fiche.png)
