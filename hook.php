@@ -92,7 +92,7 @@ function plugin_rp_install() {
                `time_hotl` TINYINT(1) DEFAULT 0,
                `multi_doc` TINYINT(1) DEFAULT 0,
                `date` TINYINT(1) DEFAULT 0,
-               `multi_display` INT UNSIGNED DEFAULT 0,
+               `multi_display` INT UNSIGNED NOT NULL DEFAULT 0,
                `use_publictask` TINYINT(1) DEFAULT 0,
                `use_publictask_massaction` TINYINT(1) DEFAULT 0,
                `choice` TINYINT(1) DEFAULT 0,
@@ -110,14 +110,14 @@ function plugin_rp_install() {
                `titel_rh` VARCHAR(255) NULL,
                `line1` VARCHAR(255) NULL,
                `line2` VARCHAR(255) NULL,
-               `margin_left` INT UNSIGNED DEFAULT 0,
-               `margin_top` INT UNSIGNED DEFAULT 0,
-               `cut` INT UNSIGNED DEFAULT 0,
+               `margin_left` INT UNSIGNED NOT NULL DEFAULT 0,
+               `margin_top` INT UNSIGNED NOT NULL DEFAULT 0,
+               `cut` INT UNSIGNED NOT NULL DEFAULT 0,
                `logo_id` INT UNSIGNED NULL,
                `token` VARCHAR(255) NULL,
                `ImgTasks` TINYINT(1) DEFAULT 0,
                `ImgSuivis` TINYINT(1) DEFAULT 0,
-               `gabarit` INT UNSIGNED DEFAULT 0,
+               `gabarit` INT UNSIGNED NOT NULL DEFAULT 0,
                PRIMARY KEY (`id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
          );

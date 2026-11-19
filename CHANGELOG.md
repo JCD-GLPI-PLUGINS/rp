@@ -20,6 +20,10 @@
   distance**.
 - Grille des droits : la légende cite l'accueil et les listes *Rapports à générer*.
 - Documentation : page *Accueil et modules* du guide administrateur (mise en place pas à pas, avec captures).
+- **Installation neuve** : la *Charte par défaut* est de nouveau créée (une « Charte 2 » verte, non marquée par
+  défaut, la remplaçait) ; une base où aucune charte n'est marquée par défaut voit la première le devenir, sans
+  changement sur les PDF. Les colonnes `multi_display`, `margin_left`, `margin_top`, `cut` et `gabarit` des
+  réglages sont créées comme la mise à jour les laisse (obligatoires, 0 par défaut).
 - **Adresse du client** : celle du premier demandeur du ticket qui en a une, hors des domaines exclus dans les
   réglages ; *sans adresse* sinon, et le ticket est laissé de côté par la signature à distance en masse.
 - **Envoi groupé** : plusieurs rapports du même client partent dans un seul mail, avec un seul code. Sur sa page,
