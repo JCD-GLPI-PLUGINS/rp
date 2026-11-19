@@ -262,12 +262,16 @@ function update_323_330() {
              * peut n'avoir renseigné que des couleurs et un bas de page — les
              * écarter effacerait sa charte au profit des valeurs par défaut,
              * et tous ses PDF changeraient d'aspect après la mise à jour.
+             * Couleur de fond « d'origine » : celle de la colonne de chaque charte (color1 bleu, color2 vert) ;
+             * sinon une installation neuve prenait la charte 2 verte pour une charte réglée, et ne recevait
+             * jamais sa charte par défaut.
              */
+            $fonds_origine = (int)$charte['rank'] === 2 ? ['', '#8ab021', '#2980b9'] : ['', '#2980b9'];
             $configuree = $charte['entities_id'] !== 0
                        || $charte['logo_id'] !== 0
                        || trim((string)$charte['line1']) !== ''
                        || trim((string)$charte['line2']) !== ''
-                       || !in_array(strtolower(trim((string)$charte['color_bg'])), ['', '#2980b9'], true)
+                       || !in_array(strtolower(trim((string)$charte['color_bg'])), $fonds_origine, true)
                        || !in_array(strtolower(trim((string)$charte['color_text'])), ['', '#ffffff'], true);
             if (!$configuree) {
                continue;
@@ -307,6 +311,23 @@ function update_323_330() {
             'rank'       => 1,
             'is_default' => 1,
          ]);
+      }
+   }
+
+   // Rattrapage, à chaque mise à jour : aucune charte marquée par défaut (installations neuves faites avec la
+   // reprise ci-dessus avant sa correction) -> la première, par rang puis numéro, le devient. getDefault() la
+   // prenait déjà en repli : rien ne change sur les PDF, seule la liste des chartes le montre.
+   if ($DB->tableExists('glpi_plugin_rp_chartes')
+       && countElementsInTable('glpi_plugin_rp_chartes') > 0
+       && countElementsInTable('glpi_plugin_rp_chartes', ['is_default' => 1]) === 0) {
+      $premiere = $DB->request([
+         'SELECT' => ['id'],
+         'FROM'   => 'glpi_plugin_rp_chartes',
+         'ORDER'  => ['rank ASC', 'id ASC'],
+         'LIMIT'  => 1,
+      ])->current();
+      if ($premiere) {
+         $DB->update('glpi_plugin_rp_chartes', ['is_default' => 1], ['id' => (int)$premiere['id']]);
       }
    }
 }
