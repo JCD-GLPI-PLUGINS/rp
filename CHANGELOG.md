@@ -1,5 +1,34 @@
 # Journal des changements
 
+## 3.4.3 — 2026-11-18
+
+**Mise à jour de la base** : une colonne (envoi groupé) et deux vues SQL. Après la copie des fichiers, cliquer
+« Mettre à jour » puis « Activer » dans *Configuration › Plugins*, puis réactiver RP Auto si GLPI l'a désactivé.
+
+- **Accueil en modules** : *Gestion → Rapports d'intervention* ouvre un accueil (même présentation que Print
+  Gestion) : les compteurs de ce qui attend, puis une carte par module — **Rapports** (tous les rapports),
+  **Rapports à générer**, **Signature à distance** (demandes envoyées). Chaque page d'un module a sa barre
+  *Accueil* ; un module n'apparaît qu'avec le droit d'au moins une de ses pages. Les liens texte du haut de la
+  liste des rapports sont retirés. Réglage nouveau : carte **Modules**, *Rapports à générer* (Oui / Non).
+- **Rapports hotline à générer : déplacés du plugin Statistiques vers RP.** La liste des tickets facturés en crédit
+  sans rapport hotline devient le sous-onglet **Rapports hotline** du nouveau module **Rapports à générer** ;
+  Statistiques 1.1.1 ne la contient plus. L'ancien droit de Statistiques n'est pas recopié : donner *Liste des
+  rapports (tableau) → Lecture* aux profils qui s'en servaient.
+- **Nouveau : rapports d'intervention à générer.** Second sous-onglet, présenté et utilisé de la même façon : les
+  tickets résolus ou clos, avec au moins une tâche, sans rapport et sans crédit consommé.
+- Dans les deux listes : bouton **Générer** par ligne ; actions de masse **Générer les rapports** et **Faire signer à
+  distance**.
+- Grille des droits : la légende cite l'accueil et les listes *Rapports à générer*.
+- Documentation : page *Accueil et modules* du guide administrateur (mise en place pas à pas, avec captures).
+- **Adresse du client** : celle du premier demandeur du ticket qui en a une, hors des domaines exclus dans les
+  réglages ; *sans adresse* sinon, et le ticket est laissé de côté par la signature à distance en masse.
+- **Envoi groupé** : plusieurs rapports du même client partent dans un seul mail, avec un seul code. Sur sa page,
+  un menu à gauche liste ses documents (à signer, signé, refusé) ; il les signe l'un après l'autre et peut en
+  refuser un. Chaque document garde sa preuve et sa ligne dans le suivi (mention *Envoi groupé* dans le ticket) ;
+  une seule relance automatique et un seul e-mail au technicien pour l'ensemble ; une seule copie au client.
+- La liste **Signatures à distance** et ses compteurs comptent un document par ligne, sans les enveloppes ni les
+  envois en préparation.
+
 ## 3.4.2 — 2026-11-16
 
 **Mise à jour de la base** : trois tables nouvelles, des index, un droit de profil, deux modèles de notification. Après la

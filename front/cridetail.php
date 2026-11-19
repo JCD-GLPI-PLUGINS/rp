@@ -19,12 +19,16 @@ global $DB;
 Session::checkLoginUser();
 Session::checkRight('plugin_rp_liste', READ);
 
+PluginRpHub::refreshMenu();
 Html::header(
    __("Rapports d'intervention", 'rp'), // titre de la page, comme l'entrée du menu
    $_SERVER['PHP_SELF'],
    'management',
-   'PluginRpCriDetail'
+   'PluginRpCriDetail',
+   PluginRpHub::OPT_LIST
 );
+// Barre du module « Rapports » : retour à l'accueil.
+PluginRpHub::showTabBar(PluginRpHub::OPT_LIST);
 
 // ---- Barre de stats : chaque carte est cliquable et filtre la liste dessous ----
 $rp_table     = 'glpi_plugin_rp_cridetails';

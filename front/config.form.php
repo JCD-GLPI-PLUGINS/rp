@@ -18,6 +18,10 @@ if (isset($_POST['update'])) {
    if (class_exists('PluginRpProof')) {
       PluginRpProof::saveConfig($_POST);
    }
+   // Interrupteur du module « Rapports à générer ».
+   if (class_exists('PluginRpHub')) {
+      PluginRpHub::saveConfig($_POST);
+   }
    if (!$config->update($_POST)) {
       Session::addMessageAfterRedirect(
          __('Error during update', 'rp'),

@@ -183,22 +183,11 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
    }
 
    /**
-    * Entrée de menu Gestion > Rapport PDF (tableau avec les filtres GLPI).
+    * Entrée de menu Gestion > Rapports d'intervention : l'accueil du plugin en modules (PluginRpHub), une option
+    * par page pour le fil d'Ariane.
     */
    static function getMenuContent() {
-      $menu = [
-         'title' => __("Rapports d'intervention", 'rp'),
-         'page'  => PLUGIN_RP_NOTFULL_WEBDIR . '/front/cridetail.php',
-         'icon'  => self::getIcon(),
-         'links' => [
-            'search' => PLUGIN_RP_NOTFULL_WEBDIR . '/front/cridetail.php',
-         ],
-      ];
-      // Suivi des demandes de signature à distance (liste native), dans l'en-tête de la liste des rapports.
-      if (class_exists('PluginRpProof') && PluginRpProof::ready() && PluginRpProof::canFollow()) {
-         $menu['links']['Signatures à distance'] = PLUGIN_RP_NOTFULL_WEBDIR . '/front/signrequest.php';
-      }
-      return $menu;
+      return PluginRpHub::menuContent();
    }
 
    /**

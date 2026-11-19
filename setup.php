@@ -1,6 +1,6 @@
 <?php
 
-define('PLUGIN_RP_VERSION', '3.4.2');
+define('PLUGIN_RP_VERSION', '3.4.3');
 
 /**
  * Révision des fichiers JS/CSS.
