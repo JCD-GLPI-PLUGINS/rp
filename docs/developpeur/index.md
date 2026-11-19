@@ -12,7 +12,7 @@ onglet du ticket : « Signatures (rapports) » ; menus : *Gestion → Rapports d
 
 | Page | Contenu |
 |---|---|
-| [Architecture](architecture.md) | Fichiers, classes, crochets GLPI, flux de génération (schémas), étape suivante, accès |
+| [Architecture](architecture.md) | Fichiers, classes, crochets GLPI, accueil et modules, Rapports à générer, envoi groupé, flux de génération (schémas), étape suivante, accès |
 | [Données](donnees.md) | Tables, dossiers de fichiers, configuration, droits |
 | [Tests et CI](tests.md) | Ce que vérifie la CI, le test des règles, publier une version |
 
@@ -32,12 +32,18 @@ chaque version.
   (*Autoriser* / *Refuser*), jamais appliquées à un super-administrateur.
 - Avec le plugin **Gestion**, le rapport et les bons de livraison se signent ensemble ; chaque plugin fonctionne seul
   et n'interroge les tables de l'autre que si elles existent.
+- L'**accueil** (`front/index.php`, `PluginRpHub`) ouvre l'entrée du menu : compteurs, puis une carte par module
+  (*Rapports*, *Rapports à générer*, *Signature à distance*), selon les droits et les interrupteurs.
+- **Rapports à générer** : deux listes natives sur des vues SQL ; la génération et la signature à distance en masse
+  passent par la même fenêtre et le même générateur que depuis le ticket, ticket par ticket (`front/togenerate.job.php`).
+- **Envoi groupé** : plusieurs documents d'un même client partent dans un seul mail, avec un seul code
+  (`PluginRpProof`, enveloppe `kind = 'group'`).
 
 ## Deux branches, deux versions de GLPI
 
 | Branche | GLPI | Version | Particularités |
 |---|---|---|---|
-| `GLPI_11` | 11.0.x | 3.3.x | Branche par défaut ; ce site est publié depuis son dossier `docs/`. Jetons CSRF (`ajax/csrf.php`, en-tête `X-Glpi-Csrf-Token` pour le rejeu hors ligne) ; API de GLPI v2.2 (`/api.php/v2.2/token`). |
+| `GLPI_11` | 11.0.x | 3.3.x | Branche par défaut ; ce site est publié depuis son dossier `docs/`. Jetons CSRF (`ajax/csrf.php`, en-tête `X-Glpi-Csrf-Token` pour le rejeu hors ligne et les appels de *Rapports à générer*) ; API de GLPI v2.2 (`/api.php/v2.2/token`). |
 | `GLPI_12` | 12.0.x | 3.4.x | Propriétés typées (`static string $rightname`…) ; pas de jeton CSRF (contrôle `Sec-Fetch-Site` / `Origin`), `ajax/csrf.php` supprimé ; API retirées par GLPI 12 remplacées (`Plugin::getWebDir()`, `Html::entities_deep()`, `Toolbox::sendFile()`, `Sanitizer`…) ; API v3 (`/api.php/v3.0/token`), session temporaire pour `ticket_prepare` ; taille des documents renseignée. |
 
 Toute correction se fait sur les **deux** branches. La révision des fichiers JS/CSS (`PLUGIN_RP_ASSETS_REV` dans

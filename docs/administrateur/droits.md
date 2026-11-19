@@ -22,7 +22,7 @@ nav_order: 2
 | **Rapport d'atelier** | Voir la carte, et les rapports d'intervention qui concluent l'atelier | Régénérer | Générer ; ouvre aussi la production du rapport d'intervention qui conclut l'atelier | Supprimer définitivement |
 | **Interface mobile (QR code)** | Boutons de signature de la page mobile | | | |
 | **Partage du lien mobile depuis le ticket** | Champ *Lien mobile* du ticket et lien dans le message de création | | | |
-| **Liste des rapports (tableau)** | **Gestion → Rapports d'intervention** | Corriger une ligne par l'action de masse **Modifier** de la liste (signataire, mail, « Envoyé par email », date, type de rapport, entité), **Renvoyer par mail** | | Supprimer une ligne |
+| **Liste des rapports (tableau)** | L'accueil (**Gestion → Rapports d'intervention**), **Tous les rapports** et **Rapports à générer** | Corriger une ligne par l'action de masse **Modifier** de la liste (signataire, mail, « Envoyé par email », date, type de rapport, entité), **Renvoyer par mail** | | Supprimer une ligne |
 | **Supervision des rapports en attente** | Compteurs *Ateliers sans rapport d'intervention* | | | |
 | **Signature à distance** | Trois cases : *Suivre les demandes* (liste **Signatures à distance**), *Envoyer, relancer, annuler* (bouton **Faire signer à distance**) et *Supprimer* (**Supprimer définitivement** dans la liste, pour les demandes annulées, expirées ou refusées ; donnée d'office aux profils qui suppriment déjà des lignes de la liste des rapports) | | | |
 | **Boutons flottants** | Deux cases : *Bouton d'accueil (scanner / rechercher)* et *Bouton sur les tickets* | | | |
@@ -35,6 +35,17 @@ ateliers de toutes les entités visibles. Le droit de configurer le plugin l'ouv
 
 **Signature à distance** est donnée d'office, à sa création, aux profils qui créent déjà des rapports
 d'intervention ou des rapports hotline : décochez-la pour les profils qui ne doivent pas en envoyer.
+
+**Rapports à générer** s'ouvre avec *Liste des rapports → Lecture* ; générer depuis cette page suit le droit
+*Créer* du type (et les accès individuels), la signature à distance en masse demande en plus *Signature à distance
+→ Envoyer, relancer, annuler*. Cette page remplace l'onglet *Rapports hotline à générer* du plugin Statistiques et
+son droit, retirés de ce plugin. Ce droit n'est pas recopié : donnez *Liste des rapports → Lecture* aux profils qui
+s'en servaient.
+
+Sur l'accueil, un module n'apparaît qu'avec le droit d'au moins une de ses pages : **Rapports** et **Rapports à
+générer** avec *Liste des rapports → Lecture*, **Signature à distance** avec *Suivre les demandes*. Sans aucun de
+ces droits, l'entrée **Gestion → Rapports d'intervention** n'apparaît pas. Mise en place pas à pas, avec les
+réglages : [Accueil et modules](modules.md).
 
 Certaines colonnes ne servent qu'à une ligne : *Bouton d'accueil* et *Bouton sur les tickets* pour **Boutons
 flottants** ; *Suivre les demandes*, *Envoyer, relancer, annuler* et *Supprimer* pour **Signature à distance**.

@@ -27,9 +27,23 @@ signatures, et se range dans le ticket. Le client peut le recevoir par mail.
 | Où | À quoi ça sert |
 |---|---|
 | Dans chaque **ticket**, l'onglet **Signatures (rapports)** | Les quatre documents du ticket, leur état, les boutons **Générer**. C'est là que vous travaillez au quotidien. |
-| **Gestion → Rapports d'intervention** | La liste de tous les documents produits, avec des compteurs, la preuve de chaque signature et le suivi des **signatures à distance**. |
+| **Gestion → Rapports d'intervention** | L'**accueil** du plugin : les compteurs de ce qui attend, puis une carte par module (ci-dessous). |
 | **Outils → Signature** | Votre signature de technicien, apposée sur vos documents. |
 | Sur le **téléphone** | La page mobile du ticket (QR code, lien mobile) et les boutons flottants. |
+
+### L'accueil
+
+![L'accueil : les compteurs, puis une carte par module](../images/accueil_modules.png)
+
+| Module | Ses pages |
+|---|---|
+| **Rapports** | **Tous les rapports** : tous les documents produits, avec leurs compteurs et la preuve de chaque signature. |
+| **Rapports à générer** | **Rapports hotline** et **Rapports d'intervention** : les tickets terminés sans rapport, à générer ou faire signer à distance, en masse. |
+| **Signature à distance** | **Demandes envoyées** : le suivi des demandes de signature à distance. |
+
+Chaque compteur ouvre sa liste. En haut de chaque page d'un module, la barre **Accueil** ramène ici et donne les
+autres pages du module. Vous ne voyez que les modules dont vous pouvez ouvrir au moins une page ; l'administrateur
+peut aussi éteindre **Rapports à générer** et la signature à distance.
 
 ## Les mots à connaître
 
@@ -54,7 +68,7 @@ demandez-le à votre administrateur.
 | Supprimer définitivement un document | Le type → Purger |
 | Ouvrir la page mobile d'un ticket | Interface mobile (QR code) → Lecture |
 | Voir et copier le **lien mobile** | Partage du lien mobile depuis le ticket → Lecture |
-| Ouvrir **Gestion → Rapports d'intervention** | Liste des rapports (tableau) → Lecture |
+| Ouvrir l'accueil, **Tous les rapports** et **Rapports à générer** | Liste des rapports (tableau) → Lecture |
 | Faire signer un rapport à distance | Signature à distance → Envoyer, relancer, annuler |
 | Suivre les demandes de signature à distance | Signature à distance → Suivre les demandes |
 | Supprimer une demande annulée, expirée ou refusée | Signature à distance → Supprimer |
@@ -70,7 +84,8 @@ demandez-le à votre administrateur.
 5. [Le rapport d'atelier et la livraison](atelier.md)
 6. [Sur le téléphone](telephone.md) : page mobile, lien mobile, boutons flottants, sans réseau
 7. [Faire signer à distance](signature-a-distance.md) : le client signe depuis un lien reçu par e-mail
-8. [Retrouver et exporter les rapports](retrouver.md)
-9. [Les preuves de signature](preuves.md) : qui a signé, quand, et si le PDF est intact
-10. [Votre signature de technicien](signature-technicien.md)
-11. [Questions fréquentes et petit lexique](questions.md)
+8. [Rapports à générer](a-generer.md) : les tickets terminés sans rapport, à générer ou faire signer en masse
+9. [Retrouver et exporter les rapports](retrouver.md)
+10. [Les preuves de signature](preuves.md) : qui a signé, quand, et si le PDF est intact
+11. [Votre signature de technicien](signature-technicien.md)
+12. [Questions fréquentes et petit lexique](questions.md)

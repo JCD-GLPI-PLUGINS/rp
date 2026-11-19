@@ -81,8 +81,8 @@ haut de l'onglet **Signatures (rapports)** :
 
 Le bloc disparaît dès que la demande est signée, refusée, annulée ou expirée.
 
-**Toutes les demandes.** **Gestion → Rapports d'intervention**, lien **Signatures à distance** en haut de la liste — ou la
-vignette *Signatures à distance en attente* de ses compteurs.
+**Toutes les demandes.** **Gestion → Rapports d'intervention** → **Demandes envoyées** (module **Signature à
+distance** de l'accueil) — ou la vignette *Signatures à distance en attente* des compteurs.
 
 ![Le suivi des demandes](../images/suivi_demandes.png)
 
@@ -106,6 +106,27 @@ Sa preuve se consulte depuis la liste des rapports : voir [Les preuves de signat
 Depuis la fenêtre « Rapport + BL » du plugin Gestion, le même bouton envoie **une seule demande** pour le rapport
 et les bons : le client les lit et les signe ensemble. Ces demandes se suivent dans la liste de Gestion ; une
 vignette y mène depuis le suivi des rapports.
+
+## Plusieurs rapports pour le même client
+
+Depuis [Rapports à générer](a-generer.md), l'action de masse **Faire signer à distance** envoie **un seul mail
+et un seul code** au client pour tous ses rapports. Sur sa page, un menu à gauche liste ses documents, chacun
+*À signer*, *Signé* ou *Refusé* :
+
+| Les documents l'un après l'autre | La fin |
+|---|---|
+| ![Le menu des documents, à gauche](../images/distance_groupe.png) | ![Tous les documents signés](../images/distance_groupe_fin.png) |
+
+- il confirme son adresse **une fois**, puis lit et signe chaque document ; son nom reste prérempli, et la page
+  passe d'elle-même au document suivant ;
+- il peut en refuser un (avec un motif) et signer les autres ;
+- à la fin, il télécharge chaque document signé ; s'il a demandé une copie, il les reçoit tous dans un seul mail.
+
+De votre côté, chaque rapport reste une demande à part : une ligne dans le suivi, sa preuve, son ticket. Dans le
+ticket, le bloc en attente porte la mention **Envoi groupé · 2 documents**. **Relancer** envoie un nouveau lien
+pour tous les documents encore à signer ; **Annuler la demande** retire ce seul document, les autres restent à
+signer. Les relances automatiques partent une fois pour l'ensemble, et vous recevez **un seul e-mail** quand le
+client a terminé (ce qu'il a signé, ce qu'il a refusé).
 
 ## Questions fréquentes
 
