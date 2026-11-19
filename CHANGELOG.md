@@ -12,7 +12,7 @@
   liste des rapports sont retirés. Réglage nouveau : carte **Modules**, *Rapports à générer* (Oui / Non).
 - **Rapports hotline à générer : déplacés du plugin Statistiques vers RP.** La liste des tickets facturés en crédit
   sans rapport hotline devient le sous-onglet **Rapports hotline** du nouveau module **Rapports à générer** ;
-  Statistiques 1.1.1 ne la contient plus. L'ancien droit de Statistiques n'est pas recopié : donner *Liste des
+  Statistiques 1.1.0 ne la contient plus. L'ancien droit de Statistiques n'est pas recopié : donner *Liste des
   rapports (tableau) → Lecture* aux profils qui s'en servaient.
 - **Nouveau : rapports d'intervention à générer.** Second sous-onglet, présenté et utilisé de la même façon : les
   tickets résolus ou clos, avec au moins une tâche, sans rapport et sans crédit consommé.
