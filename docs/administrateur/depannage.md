@@ -82,6 +82,21 @@ Après la refonte du plugin, les anciennes signatures de technicien ne sont plus
 5. Les relances et l'expiration des liens sont faites par la tâche automatique **esign** (**Configuration → Actions
    automatiques**) : vérifiez qu'elle tourne.
 
+## « Rapports à générer » n'apparaît pas
+
+1. Le profil a-t-il *Liste des rapports (tableau) → Lecture* ? L'ancien droit de Statistiques n'est pas recopié.
+2. Carte **Modules** de la configuration : *Rapports à générer* est-il sur *Oui* ?
+3. Le droit vient d'être donné : changez de profil ou reconnectez-vous.
+4. Seul le sous-onglet **Rapports hotline** manque : le plugin **Crédit** n'est pas actif.
+
+Voir [Accueil et modules](modules.md).
+
+## Un ticket est « sans adresse » dans Rapports à générer
+
+Aucun demandeur du ticket n'a d'adresse hors des **domaines à ne pas proposer** (carte *Signature à distance*). Ajoutez
+le client comme demandeur, ou saisissez l'adresse dans la fenêtre du rapport : la signature à distance en masse laisse
+ce ticket de côté.
+
 ## Modèles « Rapport PDF » en double
 
 Créés par les anciennes mises à jour. Supprimez ceux qui ne servent pas dans **Configuration → Notifications →

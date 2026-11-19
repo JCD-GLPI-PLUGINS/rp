@@ -36,7 +36,7 @@ demandes de fusion, et à la demande (*workflow_dispatch*).
 
 La génération des PDF n'a pas de test automatique : elle se vérifie en produisant chaque document sur le GLPI 12 de
 test (tickets fictifs MAIRIEEXEMPLE et CABINETDEMO : fiche, atelier avec QR code, signature sur téléphone, hotline,
-export massif) avant toute mise en production, puis en comparant le journal `php-errors.log` avant et après.
+export massif, génération et signature à distance en masse, envoi groupé, accueil selon les droits) avant toute mise en production, puis en comparant le journal `php-errors.log` avant et après.
 
 ## Avant de pousser
 

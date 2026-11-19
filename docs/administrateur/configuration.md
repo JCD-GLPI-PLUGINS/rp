@@ -13,6 +13,18 @@ passe.
 
 La page est faite de cartes ; le bouton **Enregistrer** en bas les enregistre toutes.
 
+## Modules
+
+![La carte Modules](../images/admin_config_modules.png)
+
+| Réglage | Effet |
+|---|---|
+| **Rapports à générer** | Non : le module disparaît de l'accueil et du menu ; ses deux listes ne s'ouvrent plus. Oui d'origine. |
+
+Le module **Signature à distance** s'allume et s'éteint dans la carte suivante (**Activer la signature à
+distance**, réglage commun avec le plugin Gestion). Le module **Rapports** reste toujours là. La mise en place pas
+à pas (droits, réglages, adresse du client) : [Accueil et modules](modules.md).
+
 ## Signature à distance
 
 ![La carte Signature à distance](../images/admin_config_distance.png)

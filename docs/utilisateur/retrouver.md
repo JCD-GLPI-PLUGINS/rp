@@ -8,7 +8,7 @@ nav_order: 7
 
 ## La liste des rapports
 
-**Où :** **Gestion → Rapports d'intervention**.
+**Où :** **Gestion → Rapports d'intervention** → **Tous les rapports** (module **Rapports** de l'accueil).
 
 ![La liste des rapports](../images/liste.png)
 
@@ -28,6 +28,9 @@ le bouton **Visualiser** qui ouvre le PDF. La colonne **Preuve** donne la réfé
 clic l'ouvre (voir [Les preuves de signature](preuves.md)).
 
 Les PDF sont aussi dans l'onglet **Documents** du ticket, comme n'importe quel document GLPI.
+
+Le module **Rapports à générer** de l'accueil donne l'inverse : les tickets terminés qui n'ont pas encore leur
+rapport (voir [Rapports à générer](a-generer.md)).
 
 ## La fiche d'un rapport
 

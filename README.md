@@ -18,15 +18,18 @@ RP est un plugin pour GLPI qui produit, depuis le ticket, les documents remis au
 - **Rapport d'atelier** : la réparation, signée par le technicien, avec un QR code pour faire signer la livraison.
 - **Sur le téléphone** : page mobile du ticket, boutons flottants, scanner, signatures gardées sans réseau.
 - **Envoi et export** : PDF envoyé au client par mail, rapports de plusieurs tickets en une archive ZIP, API pour les applications.
-- **Signature à distance** : le client signe le rapport depuis un lien reçu par e-mail, avec un code de validation, sans compte GLPI.
+- **Signature à distance** : le client signe le rapport depuis un lien reçu par e-mail, avec un code de validation, sans compte GLPI ; plusieurs rapports du même client partent dans un seul mail.
+- **Accueil en modules** : compteurs de ce qui attend, puis une carte par module (Rapports, Rapports à générer, Signature à distance), selon les droits du profil.
+- **Rapports hotline à générer, déplacés de Statistiques** : la liste des tickets facturés en crédit sans rapport hotline quitte le plugin Statistiques et rejoint RP (module *Rapports à générer*).
+- **Nouveau : rapports d'intervention à générer** : les tickets résolus ou clos, avec au moins une tâche, sans rapport. Les deux listes se génèrent ou partent en signature à distance, un par un ou en masse.
 - **Preuve de signature** : chaque signature garde sa preuve (signataire, date, appareil, empreinte du PDF, journal des étapes), avec sa référence imprimée sur le PDF.
 
 ## Versions
 
 | GLPI | Branche | Version du plugin | Téléchargement |
 |---|---|---|---|
-| 12.0.x | `GLPI_12` | 3.4.2 | `rp-GLPI_12-3.4.2` |
-| 11.0 à 11.2 | `GLPI_11` | 3.3.4 | `rp-GLPI_11-3.3.4` |
+| 12.0.x | `GLPI_12` | 3.4.3 | `rp-GLPI_12-3.4.3` |
+| 11.0 à 11.2 | `GLPI_11` | 3.3.5 | `rp-GLPI_11-3.3.5` |
 | 10.0 à 10.2 | `GLPI_10` | 3.1.1 (figée) | `rp-3.1.1` |
 
 Prenez la version qui correspond à votre GLPI : une version prévue pour une série de GLPI ne s'installe pas sur une autre.
