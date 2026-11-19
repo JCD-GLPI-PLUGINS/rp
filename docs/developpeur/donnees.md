@@ -11,7 +11,7 @@ nav_order: 2
 | Table | Contenu |
 |---|---|
 | `glpi_plugin_rp_configs` | La configuration, une seule ligne (`id = 1`) : options des PDF, signatures, titres, logo, gabarit de mail, groupe de livraison, secret du QR code (`qr_secret`). |
-| `glpi_plugin_rp_chartes` | Les chartes : nom, entité, logo (`logo_id`, document GLPI), couleurs, deux lignes de bas de page, rang, charte par défaut. |
+| `glpi_plugin_rp_chartes` | Les chartes : nom, entité, logo (`logo_id`, document GLPI), couleurs, deux lignes de bas de page, rang, charte par défaut. Installation neuve : une seule *Charte par défaut* ; mise à jour d'une base d'avant la 3.3.0 : reprise des deux chartes réglées dans l'ancienne configuration (une charte restée à ses couleurs d'origine, sans entité, logo ni bas de page, n'est pas reprise). À chaque mise à jour, si aucune charte n'est marquée par défaut, la première (rang, puis numéro) le devient (`install/update_323_330.php`). |
 | `glpi_plugin_rp_cridetails` | Un document produit : ticket, document GLPI, `type` (0 fiche, 1 rapport d'intervention, 2 hotline, 3 atelier), signataire, mail, envoi, date, auteur, tâche liée (`id_task`), entité. |
 | `glpi_plugin_rp_dataclient` | Coordonnées du client corrigées dans une fenêtre, par ticket (société, adresse, ville, code postal, téléphone, mail, numéro de série). |
 | `glpi_plugin_rp_preparations` | Les données du rapport d'atelier, par ticket : matériel, marque, numéro de série, problème, travaux, technicien, date, document. |

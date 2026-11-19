@@ -50,6 +50,9 @@ export massif, génération et signature à distance en masse, envoi groupé, ac
 
 1. Monter `PLUGIN_RP_VERSION` dans `setup.php` et écrire la section du `CHANGELOG.md`.
 2. Si la base change : ajouter le script de migration dans `install/` et son appel dans `hook.php`, garder la mise à
-   jour rejouable.
+   jour rejouable. Le contrôler sur des bases neuves, jamais sur une base en service : une installation neuve et une
+   montée depuis la version précédente (et depuis une version plus ancienne) doivent donner la même base (tables,
+   colonnes, index, vues, droits, réglages, chartes), et rejouer l'installation (`plugin:install --force`) ne doit
+   plus rien changer. Le `CREATE TABLE` d'une installation neuve suit les types que la migration pose.
 3. Pousser sur la branche, attendre la CI verte, puis créer la release (`rp-GLPI_11-x.y.z` ou `rp-GLPI_12-x.y.z`) avec
    l'archive du dossier `rp`.

@@ -37,8 +37,8 @@ L'installation crée :
 - les droits du plugin pour le profil qui installe.
 
 Ouvrez ensuite les droits aux autres profils (voir [Droits](droits.md)) et préparez la charte (voir
-[Configuration](configuration.md)). Une installation neuve part avec un bas de page vide : renseignez-le dans la
-charte.
+[Configuration](configuration.md)). Une installation neuve part avec une seule charte, la **Charte par défaut**, au
+bas de page vide : renseignez-le dans cette charte.
 
 ## Mettre à jour
 
