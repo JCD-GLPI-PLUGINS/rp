@@ -15,7 +15,7 @@ un accueil : les compteurs de ce qui attend, puis une carte par module. Cette pa
 
 | Avant | Maintenant |
 |---|---|
-| Liste *Rapports hotline à générer* dans le plugin **Statistiques** | **Déplacée dans RP** : sous-onglet **Rapports hotline** du module **Rapports à générer**. Statistiques ne la contient plus (1.1.1 pour GLPI 12, 1.0.7 pour GLPI 11). |
+| Liste *Rapports hotline à générer* dans le plugin **Statistiques** | **Déplacée dans RP** : sous-onglet **Rapports hotline** du module **Rapports à générer**. Statistiques ne la contient plus (depuis sa version 1.1.0 pour GLPI 12, 1.0.0 pour GLPI 11). |
 | Rien pour les rapports d'intervention | **Nouveau** : sous-onglet **Rapports d'intervention**. Les tickets résolus ou clos, avec au moins une tâche, sans rapport et sans crédit consommé. |
 | Liens texte en haut de la liste des rapports | Une carte par module sur l'accueil ; une barre **Accueil** en haut de chaque page. |
 
