@@ -72,13 +72,13 @@ class PluginRpProfile extends Profile {
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Purger : </b> Suppression définitive du rapport d'atelier (PDF + ligne). <br><br>";
 
       echo "<p style='text-transform: uppercase; text-decoration: underline;'>Liste des rapports (tableau) : </p>";
-         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Lecture : </b> Accès au tableau des rapports (menu Gestion › Rapports d'intervention) avec les filtres GLPI. <br>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Lecture : </b> L'accueil (menu Gestion › Rapports d'intervention), le tableau « Tous les rapports » et les listes « Rapports à générer », avec les filtres GLPI. <br>";
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Mise à jour : </b> Action de masse « Modifier » de la liste (signataire, e-mail, envoyé par e-mail, date, type de rapport, entité) et bouton « Renvoyer par mail » de la fiche. <br>";
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Purger : </b> Suppression définitive d'une ligne du tableau. <br><br>";
 
       echo "<p style='text-transform: uppercase; text-decoration: underline;'>Signature à distance : </p>";
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Suivre les demandes : </b> Liste « Signatures à distance » : demandes en attente, signées, refusées. <br>";
-         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Envoyer, relancer, annuler : </b> Bouton « Faire signer à distance » du rapport d'intervention et du rapport hotline. <br>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Envoyer, relancer, annuler : </b> Bouton « Faire signer à distance » du rapport d'intervention et du rapport hotline, et action de masse « Faire signer à distance » des listes « Rapports à générer ». <br>";
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Supprimer : </b> Suppression définitive, depuis la liste, des demandes annulées, expirées ou refusées. <br><br>";
 
       echo "<p style='text-transform: uppercase; text-decoration: underline;'>Boutons flottants : </p>";

@@ -63,6 +63,10 @@ class PluginRpProof extends CommonDBTM {
    const TPL_COMMENT = 'Created by the plugin esign';
    /** Domaines exclus des propositions de « Mail client » à la première mise en service (réglage modifiable). */
    const MAIL_EXCLUDE_START = 'jcd-groupe.fr, pclease.fr';
+   /** Enveloppe d'un envoi groupé : un mail et un code pour plusieurs documents (lignes rattachées par group_id). */
+   const GROUP_KIND = 'group';
+   /** Envois en masse en cours de préparation, en session : clé => documents, résultats. */
+   const SESSION_JOBS = 'plugin_rp_esign_jobs';
    /** Droits dont celui-ci hérite à sa création : qui fait déjà signer ces documents garde la signature à distance. */
    const RIGHT_SOURCES = ['plugin_rp_rapport_tech', 'plugin_rp_rapport_hotline'];
    /** Qui supprime déjà des rapports peut supprimer une demande close (annulée, expirée, refusée). */
@@ -164,6 +168,7 @@ class PluginRpProof extends CommonDBTM {
       if (!$DB->tableExists(self::T_REQUEST)) {
          $DB->doQuery("CREATE TABLE `" . self::T_REQUEST . "` (
             `id` int {$ks} NOT NULL AUTO_INCREMENT,
+            `group_id` int {$ks} NOT NULL DEFAULT '0',
             `tickets_id` int {$ks} NOT NULL DEFAULT '0',
             `entities_id` int {$ks} NOT NULL DEFAULT '0',
             `users_id` int {$ks} NOT NULL DEFAULT '0',
@@ -195,8 +200,14 @@ class PluginRpProof extends CommonDBTM {
             PRIMARY KEY (`id`),
             KEY `token_hash` (`token_hash`),
             KEY `tickets_id` (`tickets_id`),
-            KEY `status` (`status`)
+            KEY `status` (`status`),
+            KEY `group_id` (`group_id`)
          {$tail}") or die($DB->error());
+      }
+
+      // Envoi groupé (18/11/2026) : la ligne d'un document désigne son enveloppe.
+      if ($DB->tableExists(self::T_REQUEST) && !$DB->fieldExists(self::T_REQUEST, 'group_id', false)) {
+         $DB->doQuery("ALTER TABLE `" . self::T_REQUEST . "` ADD `group_id` int {$ks} NOT NULL DEFAULT '0' AFTER `id`, ADD KEY `group_id` (`group_id`)");
       }
 
       // Index des listes et des recherches : posés ici, et une fois sur une installation déjà en service.
@@ -323,6 +334,25 @@ class PluginRpProof extends CommonDBTM {
          }
       }
       return $ok;
+   }
+
+   /** L'envoi groupé est-il possible ? (colonne posée par la mise à jour du plugin) */
+   static function groupsReady(): bool {
+      static $ok = null;
+      if ($ok === null) {
+         global $DB;
+         try {
+            $ok = self::ready() && $DB->fieldExists(self::T_REQUEST, 'group_id', false);
+         } catch (\Throwable $e) {
+            $ok = false;
+         }
+      }
+      return $ok;
+   }
+
+   /** Envoi en masse possible pour ce profil : réglage, droit « Envoyer », mise à jour faite. */
+   static function canMassRemote(): bool {
+      return self::ready() && self::remoteSwitch() && self::canRemote() && self::groupsReady();
    }
 
    /**
@@ -772,7 +802,7 @@ class PluginRpProof extends CommonDBTM {
          foreach ($DB->request([
             'SELECT'  => ['status', 'COUNT' => 'id AS n'],
             'FROM'    => self::T_REQUEST,
-            'WHERE'   => getEntitiesRestrictCriteria(self::T_REQUEST),
+            'WHERE'   => getEntitiesRestrictCriteria(self::T_REQUEST) + (self::groupsReady() ? self::rowsWhere() : []),
             'GROUPBY' => 'status',
          ]) as $row) {
             $n[$map[(string)$row['status']] ?? 'closed'] += (int)$row['n'];
@@ -1296,6 +1326,10 @@ class PluginRpProof extends CommonDBTM {
     * est affiché tel quel : aucun lien n'y est possible.
     */
    static function history(int $tickets_id, string $msg, int $item_id = 0, int $proof_id = 0): void {
+      // Ni ticket ni fiche (enveloppe d'un envoi groupé : chacun de ses documents écrit dans son ticket) : rien à écrire.
+      if ($tickets_id <= 0 && $item_id <= 0) {
+         return;
+      }
       try {
          $msg     = mb_substr($msg, 0, 250);
          $changes = [0, $proof_id > 0 ? (string)$proof_id : '', $msg];
@@ -1535,6 +1569,112 @@ class PluginRpProof extends CommonDBTM {
       return array_values(array_unique($out));
    }
 
+   /** Adresse d'un domaine exclu des propositions de « Mail client » (adresses internes) ? */
+   static function mailExcluded(string $mail): bool {
+      $key    = mb_strtolower(trim($mail));
+      $domain = substr($key, (int)strrpos($key, '@') + 1);
+      foreach (self::excludedDomains() as $d) {
+         if ($domain === $d || str_ends_with($domain, '.' . $d)) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   /**
+    * Adresse du client pour un envoi en masse : celle du premier DEMANDEUR du ticket qui en a une (adresse saisie
+    * parmi les demandeurs, sinon adresse par défaut de l'utilisateur), hors domaines exclus dans les réglages.
+    * Vide quand aucun demandeur n'a d'adresse de client : rien n'est alors envoyé pour ce ticket.
+    */
+   static function requesterEmail(int $tickets_id): string {
+      global $DB;
+      if ($tickets_id <= 0) {
+         return '';
+      }
+      try {
+         foreach ($DB->request([
+            'SELECT' => ['users_id', 'alternative_email'],
+            'FROM'   => 'glpi_tickets_users',
+            'WHERE'  => ['tickets_id' => $tickets_id, 'type' => CommonITILActor::REQUESTER],
+            'ORDER'  => 'id ASC',
+         ]) as $actor) {
+            $mail = trim((string)$actor['alternative_email']);
+            if ($mail === '' && (int)$actor['users_id'] > 0) {
+               $mail = trim((string)UserEmail::getDefaultForUser((int)$actor['users_id']));
+            }
+            if ($mail !== '' && filter_var($mail, FILTER_VALIDATE_EMAIL) && !self::mailExcluded($mail)) {
+               return $mail;
+            }
+         }
+      } catch (\Throwable $e) {
+         self::log('requesterEmail : ' . $e->getMessage());
+      }
+      return '';
+   }
+
+   /**
+    * Ce que donnerait un envoi en masse de tickets : regroupés par adresse du client (un mail chacun), et ceux
+    * laissés de côté avec la raison.
+    *
+    * @param int[] $tickets
+    * @return array{groups: array<string, int[]>, skipped: array<string, string>}
+    */
+   static function ticketsPlan(array $tickets): array {
+      $groups  = [];
+      $skipped = [];
+      foreach (array_unique(array_map('intval', $tickets)) as $tid) {
+         if ($tid <= 0) {
+            continue;
+         }
+         $t = new Ticket();
+         if (!$t->getFromDB($tid) || !$t->canViewItem()) {
+            $skipped['Ticket ' . $tid] = 'ticket inaccessible';
+            continue;
+         }
+         if (self::pendingOnTicket($tid)) {
+            $skipped['Ticket ' . $tid] = 'une demande attend déjà la réponse du client';
+            continue;
+         }
+         $mail = self::requesterEmail($tid);
+         if ($mail === '') {
+            $skipped['Ticket ' . $tid] = 'aucun demandeur avec une adresse de client';
+            continue;
+         }
+         $groups[mb_strtolower($mail)][] = $tid;
+      }
+      return ['groups' => $groups, 'skipped' => $skipped];
+   }
+
+   /**
+    * Résumé d'un envoi en masse, avant de l'envoyer : le compte d'abord ; le détail par client et ce qui est
+    * laissé de côté, repliés.
+    *
+    * @param array<string, array> $groups  adresse => documents
+    * @param array<string, string> $skipped document => raison
+    */
+   static function planSummary(array $groups, array $skipped, string $unit = 'document'): string {
+      $docs = array_sum(array_map('count', $groups));
+      $out  = "<div class='mb-2'><strong>" . $docs . '</strong> ' . $unit . ($docs > 1 ? 's' : '') . ' pour <strong>' . count($groups)
+            . '</strong> client' . (count($groups) > 1 ? 's' : '')
+            . " <i class='ti ti-info-circle text-muted' title=\"Un seul mail et un seul code par client : il signe ses documents l'un après l'autre, depuis le même lien.\"></i></div>";
+      if ($groups !== []) {
+         $out .= "<details class='mb-2'><summary class='text-muted'>Détail par client</summary><ul class='list-unstyled mb-0 mt-1'>";
+         foreach ($groups as $mail => $items) {
+            $out .= '<li>' . htmlspecialchars((string)$mail) . ' : ' . count($items) . '</li>';
+         }
+         $out .= '</ul></details>';
+      }
+      if ($skipped !== []) {
+         $out .= "<details class='mb-2'><summary class='text-muted'>" . count($skipped) . ' laissé' . (count($skipped) > 1 ? 's' : '')
+               . " de côté</summary><ul class='list-unstyled mb-0 mt-1'>";
+         foreach ($skipped as $what => $why) {
+            $out .= '<li>' . htmlspecialchars((string)$what) . ' : ' . htmlspecialchars((string)$why) . '</li>';
+         }
+         $out .= '</ul></details>';
+      }
+      return $out;
+   }
+
    /** Le formulaire soumis demande-t-il une signature à distance (et pas un rejeu) ? */
    static function remoteAsked(): bool {
       return !empty($_POST['esign_remote']) && self::context() === null && self::ready();
@@ -1554,6 +1694,11 @@ class PluginRpProof extends CommonDBTM {
 
       if (self::denyRemote()) {
          return false;
+      }
+
+      // Envoi en masse : le document rejoint l'enveloppe de son client, rien ne part encore (cf. jobSend()).
+      if (!empty($_POST['esign_group'])) {
+         return self::requestInGroup($kind, $target, $docs, $tickets_id);
       }
 
       $email = trim((string)($_POST['email'] ?? ''));
@@ -1611,31 +1756,12 @@ class PluginRpProof extends CommonDBTM {
       }
 
       // Les documents présentés sont COPIÉS et gardés avec la demande : c'est ce que le client aura lu.
-      $dir    = self::requestDir($id, true);
-      $stored = [];
-      foreach (array_values($docs) as $i => $doc) {
-         $src = (string)($doc['file'] ?? '');
-         if ($src === '' || !is_file($src)) {
-            continue;
-         }
-         $dst = $dir . '/doc' . ($i + 1) . '.pdf';
-         if (@copy($src, $dst)) {
-            $stored[] = [
-               'label'  => mb_substr((string)($doc['label'] ?? 'Document'), 0, 120),
-               'file'   => 'doc' . ($i + 1) . '.pdf',
-               'sha256' => hash_file('sha256', $dst),
-               // Pour les listes : le plugin qui range ce document, et sa fiche quand elle existe déjà (un bon).
-               'plugin' => (string)($doc['plugin'] ?? self::PLUGIN),
-               'item'   => (int)($doc['item'] ?? 0),
-            ];
-         }
-      }
+      $stored = self::storeDocs($id, $docs);
       if ($stored === []) {
          $DB->delete(self::T_REQUEST, ['id' => $id]);
          Session::addMessageAfterRedirect("Signature à distance : le document à présenter est introuvable.", true, ERROR);
          return false;
       }
-      $DB->update(self::T_REQUEST, ['docs' => json_encode($stored, JSON_UNESCAPED_UNICODE)], ['id' => $id]);
 
       self::addEvent(0, $id, 'Demande créée', getUserName((int)Session::getLoginUserID()) . ', ticket ' . $tickets_id);
       foreach ($stored as $s) {
@@ -1656,6 +1782,402 @@ class PluginRpProof extends CommonDBTM {
       return true;
    }
 
+   /**
+    * Copie les documents présentés dans le dossier de la demande : c'est ce que le client aura lu.
+    *
+    * @return array documents gardés (libellé, fichier, empreinte, plugin, fiche) ; vide si aucun n'a pu l'être
+    */
+   private static function storeDocs(int $id, array $docs): array {
+      global $DB;
+      $dir    = self::requestDir($id, true);
+      $stored = [];
+      foreach (array_values($docs) as $i => $doc) {
+         $src = (string)($doc['file'] ?? '');
+         if ($src === '' || !is_file($src)) {
+            continue;
+         }
+         $dst = $dir . '/doc' . ($i + 1) . '.pdf';
+         if (@copy($src, $dst)) {
+            $stored[] = [
+               'label'  => mb_substr((string)($doc['label'] ?? 'Document'), 0, 120),
+               'file'   => 'doc' . ($i + 1) . '.pdf',
+               'sha256' => hash_file('sha256', $dst),
+               // Pour les listes : le plugin qui range ce document, et sa fiche quand elle existe déjà (un bon).
+               'plugin' => (string)($doc['plugin'] ?? self::PLUGIN),
+               'item'   => (int)($doc['item'] ?? 0),
+            ];
+         }
+      }
+      if ($stored !== []) {
+         $DB->update(self::T_REQUEST, ['docs' => json_encode($stored, JSON_UNESCAPED_UNICODE)], ['id' => $id]);
+      }
+      return $stored;
+   }
+
+   // ======================================================================
+   //  Envoi groupé : plusieurs documents, un seul mail et un seul code par client
+   // ======================================================================
+   //
+   //  Une ENVELOPPE (kind « group », sans ticket) porte le lien, le code et l'adresse du client ; chaque document
+   //  est une demande ordinaire rattachée à l'enveloppe (group_id) : son ticket, le traitement à rejouer, ses
+   //  documents, son état. Le client les signe l'un après l'autre depuis le même lien. Un envoi en masse prépare
+   //  d'abord ses documents (état « draft » : invisibles, rien n'est envoyé), puis jobSend() envoie UN mail par
+   //  client ; une enveloppe d'un seul document redevient une demande ordinaire.
+
+   /** Critères des listes et des compteurs : une ligne par document, ni enveloppe, ni envoi en préparation. */
+   static function rowsWhere(string $table = ''): array {
+      $p = $table !== '' ? $table . '.' : '';
+      return [$p . 'kind' => ['<>', self::GROUP_KIND], $p . 'status' => ['<>', 'draft']];
+   }
+
+   /**
+    * Ouvre un envoi en masse.
+    *
+    * @param array<int, string> $items ticket => adresse du client
+    * @return string sa clé
+    */
+   static function jobOpen(array $items, array $meta = []): string {
+      $key  = bin2hex(random_bytes(8));
+      $jobs = (array)($_SESSION[self::SESSION_JOBS] ?? []);
+      $jobs[$key] = ['items' => $items, 'meta' => $meta, 'results' => [], 'created' => time()];
+      // Les dix derniers suffisent : la session ne doit pas grossir sans fin.
+      $_SESSION[self::SESSION_JOBS] = array_slice($jobs, -10, null, true);
+      return $key;
+   }
+
+   static function job(string $key): ?array {
+      if (!preg_match('/^[a-f0-9]{16}$/', $key)) {
+         return null;
+      }
+      $job = $_SESSION[self::SESSION_JOBS][$key] ?? null;
+      return is_array($job) ? $job : null;
+   }
+
+   /** Résultat de la préparation d'un ticket, lu par la page de suivi de l'envoi. */
+   static function jobItem(string $key, int $tickets_id): ?array {
+      $job = self::job($key);
+      return $job['results'][$tickets_id] ?? null;
+   }
+
+   private static function jobNote(string $key, int $tickets_id, bool $ok, string $msg): void {
+      if (isset($_SESSION[self::SESSION_JOBS][$key])) {
+         $_SESSION[self::SESSION_JOBS][$key]['results'][$tickets_id] = ['ok' => $ok, 'message' => $msg];
+      }
+   }
+
+   /** Demande envoyée par la page de suivi d'un envoi en masse : le formulaire du ticket, tel quel. */
+   private static function requestInGroup(string $kind, string $target, array $docs, int $tickets_id): bool {
+      $key   = (string)$_POST['esign_group'];
+      $job   = self::job($key);
+      $email = (string)($job['items'][$tickets_id] ?? '');
+      if ($email === '') {
+         self::jobNote($key, $tickets_id, false, "cet envoi n'existe plus (session expirée), ou ce ticket n'en fait pas partie");
+         return false;
+      }
+      $payload = $_POST;
+      foreach (['esign_remote', 'esign_group', '_glpi_csrf_token', 'sign_uid', 'sign_captured_at', 'url', 'url_rapport', 'mailtoclient'] as $k) {
+         unset($payload[$k]);
+      }
+      $payload['email'] = $email;
+      // Plusieurs documents dans le même lien : chacun dit de quel ticket il vient.
+      foreach ($docs as $i => $d) {
+         $docs[$i]['label'] = (string)($d['label'] ?? 'Document') . ' (ticket ' . $tickets_id . ')';
+      }
+      [$ok, $msg] = self::addToGroup($key, $email, $kind, $target, $docs, $tickets_id, $payload, 't' . $tickets_id);
+      self::jobNote($key, $tickets_id, $ok, $msg);
+      return $ok;
+   }
+
+   /** Enveloppe d'un client pour un envoi en masse ; créée avec son premier document. */
+   private static function envelope(string $key, string $email): int {
+      global $DB;
+      $uid = 'grp-' . $key . '-' . substr(hash('sha256', mb_strtolower($email)), 0, 16);
+      $row = $DB->request(['SELECT' => ['id'], 'FROM' => self::T_REQUEST, 'WHERE' => ['sign_uid' => $uid, 'kind' => self::GROUP_KIND], 'LIMIT' => 1])->current();
+      if ($row) {
+         return (int)$row['id'];
+      }
+      $DB->insert(self::T_REQUEST, [
+         'tickets_id'    => 0,
+         'entities_id'   => (int)($_SESSION['glpiactive_entity'] ?? 0),
+         'users_id'      => (int)Session::getLoginUserID(),
+         'profiles_id'   => (int)($_SESSION['glpiactiveprofile']['id'] ?? 0),
+         'kind'          => self::GROUP_KIND,
+         'target'        => '',
+         'signer_email'  => mb_substr($email, 0, 255),
+         'status'        => 'draft',
+         'sign_uid'      => $uid,
+         'date_creation' => self::now(),
+         'date_expire'   => self::now(self::linkDays() * DAY_TIMESTAMP),
+      ]);
+      return (int)$DB->insertId();
+   }
+
+   /**
+    * Ajoute un document à l'enveloppe de son client, sans rien envoyer : l'envoi part à la fin (jobSend()).
+    *
+    * @param array  $payload  envoi à rejouer quand le client aura signé (comme celui du formulaire du ticket)
+    * @param string $item_key ce qui distingue ce document dans l'envoi (un ticket, un bon) : pas de doublon
+    * @return array{0:bool,1:string} préparé ou non, et pourquoi
+    */
+   static function addToGroup(string $key, string $email, string $kind, string $target, array $docs, int $tickets_id, array $payload, string $item_key): array {
+      global $DB;
+      if (!self::groupsReady()) {
+         return [false, "la mise à jour du plugin n'est pas faite (Configuration > Plugins)"];
+      }
+      if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+         return [false, 'adresse du client invalide'];
+      }
+      if ($docs === []) {
+         return [false, 'aucun document à faire signer'];
+      }
+      $uid = 'grp-' . $key . '-' . $item_key;
+      if (countElementsInTable(self::T_REQUEST, ['sign_uid' => $uid]) > 0) {
+         return [true, 'préparé'];
+      }
+      if (self::pendingOnTicket($tickets_id)) {
+         return [false, 'une demande attend déjà la réponse du client sur ce ticket'];
+      }
+      $env = self::envelope($key, $email);
+      if ($env <= 0) {
+         return [false, "l'envoi n'a pas pu être préparé"];
+      }
+      $DB->insert(self::T_REQUEST, [
+         'group_id'      => $env,
+         'tickets_id'    => $tickets_id,
+         'entities_id'   => (int)($_SESSION['glpiactive_entity'] ?? 0),
+         'users_id'      => (int)Session::getLoginUserID(),
+         'profiles_id'   => (int)($_SESSION['glpiactiveprofile']['id'] ?? 0),
+         'kind'          => $kind,
+         'target'        => $target,
+         'payload'       => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+         'signer_email'  => mb_substr($email, 0, 255),
+         'status'        => 'draft',
+         'sign_uid'      => $uid,
+         'date_creation' => self::now(),
+         'date_expire'   => self::now(self::linkDays() * DAY_TIMESTAMP),
+      ]);
+      $id = (int)$DB->insertId();
+      if ($id <= 0) {
+         return [false, "la demande n'a pas pu être enregistrée"];
+      }
+      $stored = self::storeDocs($id, $docs);
+      if ($stored === []) {
+         self::dropRequest($id);
+         return [false, 'le document à présenter est introuvable'];
+      }
+      self::addEvent(0, $id, 'Demande créée', getUserName((int)Session::getLoginUserID()) . ', ticket ' . $tickets_id . ', envoi en masse');
+      foreach ($stored as $s) {
+         self::addEvent(0, $id, 'Document présenté', $s['label'] . ', empreinte ' . substr($s['sha256'], 0, 12));
+      }
+      return [true, 'préparé'];
+   }
+
+   /**
+    * Envoie ce qu'un envoi en masse a préparé : UN mail par client, avec tous ses documents.
+    *
+    * @return array une ligne par client : email, documents, tickets, ok, url (lien à transmettre quand ce GLPI
+    *               n'envoie pas d'e-mails)
+    */
+   static function jobSend(string $key): array {
+      global $DB;
+      $out = [];
+      if (!self::groupsReady() || !preg_match('/^[a-f0-9]{16}$/', $key)) {
+         return $out;
+      }
+      $envs = iterator_to_array($DB->request([
+         'FROM'  => self::T_REQUEST,
+         'WHERE' => ['kind' => self::GROUP_KIND, 'status' => 'draft', 'sign_uid' => ['LIKE', 'grp-' . $key . '-%']],
+         'ORDER' => 'id ASC',
+      ]), false);
+      foreach ($envs as $env) {
+         $env_id = (int)$env['id'];
+         $kids   = iterator_to_array($DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['group_id' => $env_id, 'status' => 'draft'], 'ORDER' => 'id ASC']), false);
+         if ($kids === []) {
+            self::dropRequest($env_id);
+            continue;
+         }
+         $email   = (string)$env['signer_email'];
+         $expire  = self::now(self::linkDays() * DAY_TIMESTAMP);
+         $tickets = array_values(array_unique(array_map(static fn($k) => (int)$k['tickets_id'], $kids)));
+         if (count($kids) === 1) {
+            // Un seul document : une demande ordinaire, sans menu de documents.
+            $one = (int)$kids[0]['id'];
+            $DB->update(self::T_REQUEST, ['group_id' => 0, 'status' => 'pending', 'date_expire' => $expire, 'date_creation' => self::now(), 'sign_uid' => null], ['id' => $one]);
+            self::dropRequest($env_id);
+            $sent = self::sendLink($one, false);
+         } else {
+            $DB->update(self::T_REQUEST, ['status' => 'pending', 'date_expire' => $expire, 'date_creation' => self::now()], ['id' => $env_id]);
+            $DB->update(self::T_REQUEST, ['status' => 'pending', 'date_expire' => $expire], ['group_id' => $env_id, 'status' => 'draft']);
+            $sent = self::sendLink($env_id, false);
+         }
+         foreach ($kids as $k) {
+            self::history((int)$k['tickets_id'], 'Signature à distance : lien envoyé à ' . $email
+               . (count($kids) > 1 ? ' (envoi groupé : ' . count($kids) . ' documents)' : ''));
+         }
+         $out[] = ['email' => $email, 'documents' => count($kids), 'tickets' => $tickets, 'ok' => $sent, 'url' => $sent ? '' : self::$last_url];
+      }
+      unset($_SESSION[self::SESSION_JOBS][$key]);
+      return $out;
+   }
+
+   /** Documents (encore ouverts, ou tous hors préparation) d'une enveloppe, et leurs tickets. @return array{0:array,1:int[]} */
+   private static function groupDocs(int $env_id, bool $open_only = true): array {
+      global $DB;
+      $docs    = [];
+      $tickets = [];
+      $status  = $open_only ? ['pending', 'opened', 'verified'] : ['<>', 'draft'];
+      foreach ($DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['group_id' => $env_id, 'status' => $status], 'ORDER' => 'id ASC']) as $k) {
+         foreach ((array)json_decode((string)$k['docs'], true) as $d) {
+            $docs[] = $d;
+         }
+         $tickets[] = (int)$k['tickets_id'];
+      }
+      return [$docs, array_values(array_unique($tickets))];
+   }
+
+   /** Nombre de documents d'une enveloppe (hors préparation). */
+   static function groupSize(int $env_id): int {
+      return $env_id > 0 ? countElementsInTable(self::T_REQUEST, ['group_id' => $env_id, 'status' => ['<>', 'draft']]) : 0;
+   }
+
+   /** Mention « envoi groupé » d'un document, dans le bloc du ticket. */
+   private static function groupBadge(array $r): string {
+      $n = (int)($r['group_id'] ?? 0) > 0 ? self::groupSize((int)$r['group_id']) : 0;
+      return $n > 1
+         ? " <span class='badge bg-azure-lt ms-1' title=\"Un seul mail et un seul code pour ces documents\">Envoi groupé · " . $n . ' documents</span>'
+         : '';
+   }
+
+   /** Étape d'une demande ; pour une enveloppe, inscrite aussi au journal de chacun de ses documents encore ouverts. */
+   private static function groupEvent(array $r, string $step, string $detail = ''): void {
+      self::addEvent(0, (int)$r['id'], $step, $detail);
+      if ((string)($r['kind'] ?? '') === self::GROUP_KIND) {
+         self::kidsEvent((int)$r['id'], $step, $detail);
+      }
+   }
+
+   private static function kidsEvent(int $env_id, string $step, string $detail = ''): void {
+      global $DB;
+      foreach ($DB->request(['SELECT' => ['id'], 'FROM' => self::T_REQUEST, 'WHERE' => ['group_id' => $env_id, 'status' => ['pending', 'opened', 'verified']]]) as $k) {
+         self::addEvent(0, (int)$k['id'], $step, $detail);
+      }
+   }
+
+   /** Les documents encore ouverts d'une enveloppe suivent son état (envoyée, ouverte, code validé). */
+   private static function groupStatus(int $env_id, string $status): void {
+      global $DB;
+      $DB->update(self::T_REQUEST, ['status' => $status], ['group_id' => $env_id, 'status' => ['pending', 'opened', 'verified']]);
+   }
+
+   private static function isOpen(array $r): bool {
+      return in_array((string)($r['status'] ?? ''), ['pending', 'opened', 'verified'], true);
+   }
+
+   /** Documents d'une enveloppe, dans l'ordre d'envoi (hors préparation). */
+   private static function groupKids(int $env_id): array {
+      global $DB;
+      return iterator_to_array($DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['group_id' => $env_id, 'status' => ['<>', 'draft']], 'ORDER' => 'id ASC']), false);
+   }
+
+   /**
+    * Une enveloppe dont plus aucun document n'attend : close, technicien prévenu UNE fois (ce qui est signé,
+    * refusé, annulé), et copie au client s'il l'a demandée.
+    */
+   private static function groupCheck(int $env_id): void {
+      global $DB;
+      $env = $env_id > 0 ? $DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['id' => $env_id, 'kind' => self::GROUP_KIND]])->current() : null;
+      if (!$env || !self::isOpen($env)) {
+         return;
+      }
+      $kids = self::groupKids($env_id);
+      foreach ($kids as $k) {
+         if (self::isOpen($k)) {
+            return;
+         }
+      }
+      $count  = array_count_values(array_map(static fn($k) => (string)$k['status'], $kids));
+      $status = !empty($count['signed']) ? 'signed' : (!empty($count['refused']) ? 'refused' : 'cancelled');
+      $DB->update(self::T_REQUEST, [
+         'status'      => $status,
+         'date_signed' => $status === 'signed' ? self::now() : null,
+         // Annulée : le lien ne sert plus. Signée ou refusée : le client peut encore revoir ses documents.
+         'token_hash'  => $status === 'cancelled' ? null : $env['token_hash'],
+      ], ['id' => $env_id]);
+      self::addEvent(0, $env_id, 'Envoi groupé terminé', (int)($count['signed'] ?? 0) . ' signé(s), ' . (int)($count['refused'] ?? 0) . ' refusé(s)');
+      if ($status === 'cancelled') {
+         return;
+      }
+      $lines = '';
+      foreach ($kids as $k) {
+         $ref    = implode(', ', array_filter(array_column((array)json_decode((string)$k['result'], true), 'reference')));
+         $reason = (string)$k['status'] === 'refused' ? trim((string)$k['refuse_reason']) : '';
+         $lines .= '<li>' . htmlspecialchars(self::itemLabel($k)) . ' : ' . htmlspecialchars(mb_strtolower(self::statusLabel((string)$k['status'])))
+                 . ($ref !== '' ? ' (' . htmlspecialchars($ref) . ')' : '') . ($reason !== '' ? ' — ' . htmlspecialchars($reason) : '') . '</li>';
+      }
+      self::notifyTech($env, 'Signature à distance terminée : ' . (int)($count['signed'] ?? 0) . ' document(s) signé(s) sur ' . count($kids),
+         '<p>' . htmlspecialchars((string)$env['signer_email']) . ' a terminé :</p><ul>' . $lines . '</ul>');
+      $state = (array)json_decode((string)$env['result'], true);
+      if (!empty($state['copy']) && !empty($count['signed'])) {
+         self::sendGroupCopy($env, $kids);
+      }
+   }
+
+   /** Copie demandée par le client : UN mail, tous ses documents signés en pièces jointes. */
+   private static function sendGroupCopy(array $env, array $kids): void {
+      $files = [];
+      $names = [];
+      foreach ($kids as $k) {
+         if ((string)$k['status'] !== 'signed') {
+            continue;
+         }
+         foreach ((array)json_decode((string)$k['result'], true) as $m) {
+            $cls  = 'Plugin' . ucfirst((string)($m['plugin'] ?? '')) . 'Proof';
+            $file = class_exists($cls) ? $cls::signedFile((int)($m['id'] ?? 0)) : '';
+            if ($file !== '' && !in_array($file, $files, true)) {
+               $files[] = $file;
+               $names[] = (string)($m['name'] ?? basename($file));
+            }
+         }
+      }
+      if ($files === []) {
+         return;
+      }
+      $list = implode('', array_map(static fn($n) => '<li>' . htmlspecialchars($n) . '</li>', $names));
+      $ok   = self::mail((string)$env['signer_email'], 'Vos documents signés',
+         self::frame('<p style="margin:0 0 12px">Bonjour,</p><p style="margin:0 0 12px">Vous trouverez ci-joint les documents que vous avez signés :</p><ul>' . $list . '</ul>'),
+         $files);
+      self::addEvent(0, (int)$env['id'], $ok ? 'Copie envoyée' : 'Copie non envoyée', count($files) . ' document(s)');
+      if ($ok) {
+         $state = (array)json_decode((string)$env['result'], true);
+         $state['copy_sent'] = 1;
+         global $DB;
+         $DB->update(self::T_REQUEST, ['result' => json_encode($state)], ['id' => (int)$env['id']]);
+      }
+   }
+
+   /** Libellé d'un document d'un envoi groupé (ses documents, réunis). */
+   private static function itemLabel(array $k): string {
+      $labels = array_filter(array_map(static fn($d) => (string)($d['label'] ?? ''), (array)json_decode((string)$k['docs'], true)), static fn($l) => $l !== '');
+      return $labels !== [] ? implode(' + ', $labels) : 'Document';
+   }
+
+   /** Retire une demande jamais envoyée (envoi en masse interrompu) : sa ligne, son journal, ses documents. */
+   private static function dropRequest(int $id): void {
+      global $DB;
+      if ($id <= 0) {
+         return;
+      }
+      $dir = self::requestDir($id);
+      if (is_dir($dir)) {
+         foreach ((array)glob($dir . '/*') as $f) {
+            @unlink((string)$f);
+         }
+         @rmdir($dir);
+      }
+      $DB->delete(self::T_EVENT, ['signrequests_id' => $id, 'proofs_id' => 0]);
+      $DB->delete(self::T_REQUEST, ['id' => $id]);
+   }
+
    private static function requestDir(int $id, bool $create = false): string {
       $dir = GLPI_PLUGIN_DOC_DIR . '/rp/esign/' . $id;
       if ($create && !is_dir($dir)) {
@@ -1674,6 +2196,10 @@ class PluginRpProof extends CommonDBTM {
    static function sendLink(int $id, bool $reminder): bool {
       global $DB;
       $r = $DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['id' => $id]])->current();
+      // Document d'un envoi groupé : c'est l'enveloppe qui porte le lien, pour tous ses documents.
+      if ($r && (int)($r['group_id'] ?? 0) > 0) {
+         return self::sendLink((int)$r['group_id'], $reminder);
+      }
       if (!$r || !in_array($r['status'], ['pending', 'opened', 'verified'], true)) {
          return false;
       }
@@ -1686,6 +2212,9 @@ class PluginRpProof extends CommonDBTM {
          'status'        => 'pending',
          'date_reminder' => self::now(),
       ], ['id' => $id]);
+      if ((string)$r['kind'] === self::GROUP_KIND) {
+         self::groupStatus($id, 'pending');
+      }
 
       $url = self::publicUrl($token);
       self::$last_url = $url;
@@ -1695,20 +2224,28 @@ class PluginRpProof extends CommonDBTM {
          'signature.rappel'   => $reminder ? '1' : '',
       ]);
       $ok = self::mail((string)$r['signer_email'], $subject, $html, [], $text);
-      self::addEvent(0, $id, $reminder ? 'Relance envoyée' : 'Lien envoyé', ($ok ? 'à ' : 'échec vers ') . (string)$r['signer_email']);
+      self::groupEvent($r, $reminder ? 'Relance envoyée' : 'Lien envoyé', ($ok ? 'à ' : 'échec vers ') . (string)$r['signer_email']);
       return $ok;
    }
 
    /** Balises communes aux deux modèles de mail. */
    private static function mailTags(array $r): array {
-      $docs   = (array)json_decode((string)$r['docs'], true);
+      $docs    = (array)json_decode((string)$r['docs'], true);
+      $tickets = [(int)$r['tickets_id']];
+      // Envoi groupé : tous les documents encore à signer, et leurs tickets.
+      if ((string)($r['kind'] ?? '') === self::GROUP_KIND) {
+         [$docs, $tickets] = self::groupDocs((int)$r['id']);
+         if ($docs === []) {
+            [$docs, $tickets] = self::groupDocs((int)$r['id'], false);
+         }
+      }
       $ticket = new Ticket();
       return [
          'signature.documents'    => implode(', ', array_map(static fn($d) => (string)$d['label'], $docs)),
          'signature.technicien'   => (string)getUserName((int)$r['users_id']),
          'signature.destinataire' => trim((string)$r['signer_name']),
-         'ticket.id'              => (string)(int)$r['tickets_id'],
-         'ticket.title'           => $ticket->getFromDB((int)$r['tickets_id']) ? (string)$ticket->fields['name'] : '',
+         'ticket.id'              => implode(', ', $tickets),
+         'ticket.title'           => count($tickets) === 1 && $ticket->getFromDB((int)$tickets[0]) ? (string)$ticket->fields['name'] : '',
       ];
    }
 
@@ -1775,7 +2312,18 @@ class PluginRpProof extends CommonDBTM {
       }
       $DB->update(self::T_REQUEST, ['status' => 'cancelled', 'token_hash' => null, 'access_hash' => null], ['id' => $id]);
       self::addEvent(0, $id, 'Demande annulée', getUserName((int)Session::getLoginUserID()));
+      if ((string)$r['kind'] === self::GROUP_KIND) {
+         // L'enveloppe entière : chacun de ses documents encore en attente.
+         foreach ($DB->request(['SELECT' => ['id'], 'FROM' => self::T_REQUEST, 'WHERE' => ['group_id' => $id, 'status' => ['pending', 'opened', 'verified']]]) as $k) {
+            self::cancelRequest((int)$k['id']);
+         }
+         return true;
+      }
       self::history((int)$r['tickets_id'], 'Signature à distance : demande annulée (' . (string)$r['signer_email'] . ')');
+      // Un document d'un envoi groupé : les autres restent à signer ; l'enveloppe se ferme avec le dernier.
+      if ((int)($r['group_id'] ?? 0) > 0) {
+         self::groupCheck((int)$r['group_id']);
+      }
       return true;
    }
 
@@ -1788,6 +2336,7 @@ class PluginRpProof extends CommonDBTM {
          'refused'   => 'Refusée',
          'cancelled' => 'Annulée',
          'expired'   => 'Expirée',
+         'draft'     => 'En préparation',
       ];
       return $map[$s] ?? $s;
    }
@@ -1996,6 +2545,12 @@ class PluginRpProof extends CommonDBTM {
       $action = (string)($_POST['a'] ?? $_GET['a'] ?? '');
       $open   = in_array($r['status'], ['pending', 'opened', 'verified'], true);
 
+      // Envoi groupé : un lien, un code, et un menu des documents (chacun se signe à part).
+      if ((string)($r['kind'] ?? '') === self::GROUP_KIND) {
+         self::publicGroup($r, $token, $action);
+         return;
+      }
+
       if ($open && (string)$r['date_expire'] < self::now()) {
          $DB->update(self::T_REQUEST, ['status' => 'expired'], ['id' => $id]);
          self::addEvent(0, $id, 'Lien expiré', 'non signé au ' . date('d/m/Y', strtotime(self::now())));
@@ -2139,6 +2694,277 @@ class PluginRpProof extends CommonDBTM {
       self::render('Lecture', self::viewRead($r, $token, $docs), 2);
    }
 
+   // ---- Page du client : envoi groupé -------------------------------------------
+
+   /**
+    * Envoi groupé : un lien et un code pour tous les documents ; un menu à gauche dit ce qui est signé et ce qui
+    * reste à signer, et chaque document se lit et se signe (ou se refuse) à part.
+    */
+   private static function publicGroup(array $r, string $token, string $action): void {
+      global $DB;
+      $id    = (int)$r['id'];
+      $names = [1 => 'Vérification', 2 => 'Lecture et signature'];
+
+      if ((string)$r['status'] === 'draft') {
+         self::render('Lien invalide', '<p>Ce lien n\'est pas valide. Utilisez le dernier e-mail reçu.</p>');
+         return;
+      }
+      if (self::isOpen($r) && (string)$r['date_expire'] < self::now()) {
+         $when = date('d/m/Y', strtotime(self::now()));
+         foreach (self::groupKids($id) as $k) {
+            if (self::isOpen($k)) {
+               $DB->update(self::T_REQUEST, ['status' => 'expired'], ['id' => (int)$k['id']]);
+               self::addEvent(0, (int)$k['id'], 'Lien expiré', 'non signé au ' . $when);
+               self::history((int)$k['tickets_id'], 'Signature à distance : lien expiré sans signature (' . (string)$k['signer_email'] . ')');
+            }
+         }
+         $DB->update(self::T_REQUEST, ['status' => 'expired'], ['id' => $id]);
+         self::addEvent(0, $id, 'Lien expiré', 'non signé au ' . $when);
+         $r['status'] = 'expired';
+      }
+      if ($r['status'] === 'expired') {
+         self::render('Lien expiré', '<p>Ce lien n\'est plus valable. Demandez un nouvel envoi à votre interlocuteur.</p>');
+         return;
+      }
+      if ($r['status'] === 'cancelled') {
+         self::render('Demande annulée', '<p>Cette demande de signature a été annulée.</p>');
+         return;
+      }
+      if (self::isOpen($r) && empty($r['date_opened'])) {
+         $DB->update(self::T_REQUEST, [
+            'date_opened' => self::now(),
+            'status'      => 'opened',
+            'ip'          => self::clientIp(),
+            'user_agent'  => mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
+         ], ['id' => $id]);
+         self::groupStatus($id, 'opened');
+         self::groupEvent($r, 'Lien ouvert', self::clientIp() . ', ' . self::device());
+         $r['status'] = 'opened';
+      }
+
+      // ---- Étape 1 : le code, le même pour tous les documents ----------------
+      if (!self::hasAccess($r)) {
+         if (!self::isOpen($r)) {
+            self::render('Documents déjà traités', '<p>Ces documents ont été traités le '
+               . date('d/m/Y à H:i', strtotime((string)($r['date_signed'] ?: $r['date_opened']))) . '.</p>');
+            return;
+         }
+         $error = '';
+         if ($action === 'code' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+            $error = self::checkCode($r, preg_replace('/\D/', '', (string)($_POST['code'] ?? '')), $token);
+            if ($error === '') {
+               self::groupStatus($id, 'verified');
+               self::kidsEvent($id, 'Code validé', 'envoi groupé');
+               header('Location: ' . self::selfUrl($token));
+               return;
+            }
+            $r = $DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['id' => $id]])->current();
+         }
+         $need = empty($r['code_hash']) || (string)$r['code_expire'] < self::now() || (int)$r['code_tries'] >= self::CODE_TRIES
+              || !self::mailOn();
+         if (($action === 'resend' && $_SERVER['REQUEST_METHOD'] === 'POST') || ($need && $error === '')) {
+            $error = self::sendCode($r, $token);
+            if ($error === '') {
+               self::kidsEvent($id, self::$shown_code !== '' ? 'Code affiché' : 'Code envoyé', 'envoi groupé');
+            }
+         }
+         self::render('Confirmez que c\'est bien vous', self::viewCode($r, $token, $error), 1, $names);
+         return;
+      }
+
+      $kids = self::groupKids($id);
+      $n    = (int)($_POST['n'] ?? $_GET['n'] ?? -1);
+      $kid  = $kids[$n] ?? null;
+
+      if ($action === 'doc') {
+         $docs = $kid ? (array)json_decode((string)$kid['docs'], true) : [];
+         $d    = (int)($_GET['d'] ?? 0);
+         $path = isset($docs[$d]) ? self::requestDir((int)$kid['id']) . '/' . basename((string)$docs[$d]['file']) : '';
+         if ($path === '' || !is_file($path)) {
+            http_response_code(404);
+            return;
+         }
+         if (countElementsInTable(self::T_EVENT, ['signrequests_id' => (int)$kid['id'], 'step' => 'Document affiché', 'detail' => (string)$docs[$d]['label']]) === 0) {
+            self::addEvent(0, (int)$kid['id'], 'Document affiché', (string)$docs[$d]['label']);
+         }
+         header('Content-Type: application/pdf');
+         header('X-Frame-Options: SAMEORIGIN');
+         header('Content-Disposition: inline; filename="' . self::fileSlug((string)$docs[$d]['label']) . '.pdf"');
+         header('Content-Length: ' . filesize($path));
+         readfile($path);
+         return;
+      }
+      if ($action === 'signed') {
+         if (!$kid || (string)$kid['status'] !== 'signed') {
+            http_response_code(404);
+            return;
+         }
+         self::streamSigned($kid, (int)($_GET['m'] ?? 0));
+         return;
+      }
+
+      $error = '';
+      if ($kid && self::isOpen($kid) && $_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'refuse') {
+         $reason = mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 255);
+         $DB->update(self::T_REQUEST, ['status' => 'refused', 'refuse_reason' => $reason], ['id' => (int)$kid['id']]);
+         self::addEvent(0, (int)$kid['id'], 'Signature refusée', $reason !== '' ? $reason : 'sans motif');
+         self::history((int)$kid['tickets_id'], 'Signature à distance : refusée par ' . (string)$kid['signer_email'] . ($reason !== '' ? ' (' . $reason . ')' : ''));
+         self::groupCheck($id);
+         header('Location: ' . self::selfUrl($token, '&n=' . self::nextOpen(self::groupKids($id), $n)));
+         return;
+      }
+      if ($kid && self::isOpen($kid) && $_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'sign') {
+         $name = trim(preg_replace('/\s+/', ' ', (string)($_POST['name'] ?? '')));
+         $png  = (string)($_POST['sig'] ?? '');
+         if (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
+            $error = 'Indiquez votre nom et votre prénom.';
+         } elseif (empty($_POST['approve'])) {
+            $error = 'Cochez la case pour approuver le document.';
+         } elseif (self::signatureBytes($png) === '' || strlen($png) > 400000) {
+            $error = 'La signature n\'a pas pu être préparée. Rechargez la page et réessayez.';
+         } else {
+            self::addEvent(0, (int)$kid['id'], 'Lecture confirmée', '« J\'ai lu le document et je l\'approuve », nom saisi : ' . $name);
+            // Le client demande sa copie une fois, pour tous ses documents : elle part à la fin (groupCheck()).
+            $made = self::replay($kid, $name, $png, false);
+            if ($made === []) {
+               self::addEvent(0, (int)$kid['id'], 'Signature non aboutie', 'le document n\'a pas pu être produit');
+               $error = 'La signature n\'a pas pu être enregistrée. Réessayez dans un instant.';
+            } else {
+               $DB->update(self::T_REQUEST, [
+                  'status'      => 'signed',
+                  'date_signed' => self::now(),
+                  'signer_name' => mb_substr($name, 0, 255),
+                  'result'      => json_encode($made, JSON_UNESCAPED_UNICODE),
+               ], ['id' => (int)$kid['id']]);
+               $state = (array)json_decode((string)$r['result'], true);
+               $state['copy'] = !empty($_POST['copy']) ? 1 : 0;
+               $DB->update(self::T_REQUEST, ['signer_name' => mb_substr($name, 0, 255), 'result' => json_encode($state)], ['id' => $id]);
+               self::groupCheck($id);
+               header('Location: ' . self::selfUrl($token, '&n=' . self::nextOpen(self::groupKids($id), $n)));
+               return;
+            }
+         }
+      }
+
+      $r    = $DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['id' => $id]])->current();
+      $kids = self::groupKids($id);
+      if (!isset($kids[$n])) {
+         $n = self::nextOpen($kids, -1);
+      }
+      $done = true;
+      foreach ($kids as $k) {
+         $done = $done && !self::isOpen($k);
+      }
+      self::render($done ? 'Signature des documents terminée' : 'Vos documents à signer', self::viewGroup($r, $token, $kids, $n, $error), $done ? 0 : 2, $names);
+   }
+
+   /** Prochain document à signer après $from (ou le premier) ; à défaut, $from lui-même. */
+   private static function nextOpen(array $kids, int $from): int {
+      $count = count($kids);
+      for ($i = 1; $i <= $count; $i++) {
+         $j = (($from + $i) % $count + $count) % $count;
+         if (self::isOpen($kids[$j])) {
+            return $j;
+         }
+      }
+      return $count > 0 ? max(0, min($from, $count - 1)) : 0;
+   }
+
+   /** Menu des documents à gauche ; à droite, le document choisi et sa signature, ou la fin. */
+   private static function viewGroup(array $r, string $token, array $kids, int $n, string $error): string {
+      $total  = count($kids);
+      $signed = 0;
+      $open   = 0;
+      foreach ($kids as $k) {
+         $signed += (string)$k['status'] === 'signed' ? 1 : 0;
+         $open   += self::isOpen($k) ? 1 : 0;
+      }
+      $menu = '<nav class="gmenu" aria-label="Documents"><div class="gmhead"><strong>Vos documents</strong>'
+            . '<span class="muted small">' . $signed . ' signé' . ($signed > 1 ? 's' : '') . ' sur ' . $total . '</span></div>';
+      foreach ($kids as $i => $k) {
+         $s = (string)$k['status'];
+         // Classes préfixées « g- » : « ok » est déjà le grand rond vert de la page de fin.
+         [$cls, $ico, $tag] = self::isOpen($k) ? ['g-todo', '&#8226;', 'À signer']
+            : ($s === 'signed' ? ['g-ok', '&#10003;', 'Signé'] : ($s === 'refused' ? ['g-no', '&#10005;', 'Refusé'] : ['g-off', '&#8211;', self::statusLabel($s)]));
+         $menu .= '<a class="gitem ' . $cls . ($i === $n ? ' cur' : '') . '" href="' . self::h(self::selfUrl($token, '&n=' . $i)) . '"'
+                . ($i === $n ? ' aria-current="page"' : '') . '><span class="gico" aria-hidden="true">' . $ico . '</span>'
+                // Noms de fichier longs (« BL208110_CABINETDEMO ») : coupés après le « _ », pas au milieu d'un mot.
+                . '<span class="glabel">' . str_replace('_', '_<wbr>', self::h(self::itemLabel($k))) . '</span><span class="gtag">' . self::h($tag) . '</span></a>';
+      }
+      $menu .= '</nav>';
+      $state = (array)json_decode((string)$r['result'], true);
+
+      if ($open === 0) {
+         $main = '<div class="ok" aria-hidden="true">&#10003;</div><p class="center">'
+               . ($signed > 0
+                  ? 'Votre signature électronique a bien été apposée sur ' . ($signed > 1 ? 'vos documents' : 'votre document') . '. Vous pouvez quitter cette page.'
+                  : 'Il n\'y a plus de document à signer. Vous pouvez quitter cette page.')
+               . '</p><p class="center small"><strong>Nous vous remercions.</strong></p>'
+               . (!empty($state['copy_sent']) ? '<p class="center small muted">Une copie de vos documents signés vous a été envoyée par e-mail.</p>' : '');
+         foreach ($kids as $i => $k) {
+            if ((string)$k['status'] === 'signed') {
+               $main .= '<div class="two"><a class="ghost" href="' . self::h(self::selfUrl($token, '&a=signed&n=' . $i)) . '">Télécharger : ' . self::h(self::itemLabel($k)) . '</a></div>';
+            }
+         }
+      } else {
+         $k    = $kids[$n];
+         $next = self::nextOpen($kids, $n);
+         $main = '<div class="gpos muted small">Document ' . ($n + 1) . ' sur ' . $total . '</div>';
+         if (self::isOpen($k)) {
+            foreach ((array)json_decode((string)$k['docs'], true) as $j => $d) {
+               $main .= '<div class="pdfbox"><div class="pdfhead">' . self::h((string)$d['label']) . '</div>'
+                      . '<div class="pdf" data-pdf="' . self::h(self::selfUrl($token, '&a=doc&n=' . $n . '&d=' . (int)$j)) . '"><p class="muted center">Chargement du document…</p></div></div>';
+            }
+            $main .= self::groupSignForm($r, $token, $n, $error);
+         } else {
+            if ((string)$k['status'] === 'signed') {
+               $main .= '<div class="pdfbox"><div class="pdfhead">' . self::h(self::itemLabel($k)) . ' — signé le ' . date('d/m/Y à H:i', strtotime((string)$k['date_signed'])) . '</div>'
+                      . '<div class="pdf" data-pdf="' . self::h(self::selfUrl($token, '&a=signed&v=1&n=' . $n)) . '"><p class="muted center">Chargement du document…</p></div></div>'
+                      . '<div class="two"><a class="ghost" href="' . self::h(self::selfUrl($token, '&a=signed&n=' . $n)) . '">Télécharger le document signé</a></div>';
+            } else {
+               $main .= '<p>' . ((string)$k['status'] === 'refused' ? 'Vous avez refusé de signer ce document.' : 'Ce document n\'est plus à signer : votre interlocuteur a annulé la demande.') . '</p>';
+            }
+            if ($next !== $n && isset($kids[$next]) && self::isOpen($kids[$next])) {
+               $main .= '<a class="primary" href="' . self::h(self::selfUrl($token, '&n=' . $next)) . '">Document suivant à signer</a>';
+            }
+         }
+      }
+      return '<div class="gwrap">' . $menu . '<section class="gmain">' . $main . '</section></div>' . self::pdfScript();
+   }
+
+   /** Signature d'un document de l'envoi groupé : mêmes champs que pour un document seul. */
+   private static function groupSignForm(array $r, string $token, int $n, string $error): string {
+      $name   = (string)($_POST['name'] ?? $r['signer_name']);
+      $copy   = !empty(((array)json_decode((string)$r['result'], true))['copy']);
+      $star   = ' <span class="req" title="Obligatoire">*</span>';
+      $hidden = '<input type="hidden" name="t" value="' . $token . '"><input type="hidden" name="n" value="' . $n . '">';
+      $action = self::h(self::selfUrl($token, '&n=' . $n));
+      return ($error !== '' ? '<p class="err" role="alert">' . self::h($error) . '</p>' : '')
+         . '<form method="post" id="f" action="' . $action . '">' . $hidden . '<input type="hidden" name="a" value="sign">'
+         . '<input type="hidden" name="sig" id="sig">'
+         . '<label for="name">Nom et prénom' . $star . '</label><input id="name" name="name" maxlength="120" required autocomplete="name" value="' . self::h($name) . '">'
+         . '<div class="sigprev" id="sp"><span class="sigtag">Aperçu de votre signature</span>'
+         . '<canvas id="cv" width="640" height="150" aria-label="Aperçu de la signature"></canvas>'
+         . '<span class="sighint">Saisissez votre nom : votre signature s\'affiche ici.</span>'
+         . '<span class="muted small">Apposée telle quelle sur le document, avec la date et l\'heure.</span></div>'
+         . '<label class="check"><input type="checkbox" name="approve" id="ap" value="1" required><span>J\'ai lu ce document et je l\'approuve' . $star . '</span></label>'
+         . '<label class="check"><input type="checkbox" name="copy" value="1"' . ($copy ? ' checked' : '') . '><span>Recevoir une copie de mes documents signés par e-mail</span></label>'
+         . '<button class="primary" type="submit" id="go" disabled>Signer ce document</button></form>'
+         . '<button class="link center" type="button" id="no">Refuser de signer ce document</button>'
+         . '<form method="post" id="rf" hidden action="' . $action . '">' . $hidden . '<input type="hidden" name="a" value="refuse">'
+         . '<label for="reason">Motif du refus (facultatif)</label><input id="reason" name="reason" maxlength="255">'
+         . '<div class="two"><button class="ghost" type="button" id="bk">Annuler</button><button class="danger" type="submit">Confirmer le refus</button></div></form>'
+         . '<script>(function(){var n=document.getElementById("name"),c=document.getElementById("cv"),s=document.getElementById("sig"),x=c.getContext("2d"),'
+         . 'a=document.getElementById("ap"),g=document.getElementById("go"),p=document.getElementById("sp"),no=document.getElementById("no"),rf=document.getElementById("rf");'
+         . 'function d(){var t=(n.value||"").trim();x.clearRect(0,0,c.width,c.height);p.className="sigprev"+(t?"":" empty");g.disabled=!(t.length>1&&a.checked);if(!t){s.value="";return;}var z=64;'
+         . 'do{x.font="italic 600 "+z+"px \'Segoe Script\',\'Brush Script MT\',\'Snell Roundhand\',\'Apple Chancery\',cursive";z-=4;}while(x.measureText(t).width>c.width-40&&z>20);'
+         . 'x.fillStyle="#14181f";x.textAlign="center";x.textBaseline="middle";x.fillText(t,c.width/2,56);'
+         . 'x.font="600 24px Arial,Helvetica,sans-serif";x.fillStyle="#3d4656";x.fillText("Signature électronique",c.width/2,128);s.value=c.toDataURL("image/png");}'
+         . 'n.addEventListener("input",d);a.addEventListener("change",d);document.getElementById("f").addEventListener("submit",d);'
+         . 'no.addEventListener("click",function(){rf.hidden=false;no.hidden=true;document.getElementById("reason").focus();});'
+         . 'document.getElementById("bk").addEventListener("click",function(){rf.hidden=true;no.hidden=false;});d();})();</script>';
+   }
+
    private static function baseHeaders(): void {
       header('Cache-Control: no-store, max-age=0');
       header('X-Robots-Tag: noindex, nofollow');
@@ -2249,7 +3075,7 @@ class PluginRpProof extends CommonDBTM {
          if ($u->getFromDB((int)$r['users_id'])) {
             $to = (string)$u->getDefaultEmail();
             if ($to !== '') {
-               self::mail($to, $subject, self::frame($html, 'Ticket ' . (int)$r['tickets_id']));
+               self::mail($to, $subject, self::frame($html, (int)$r['tickets_id'] > 0 ? 'Ticket ' . (int)$r['tickets_id'] : 'Envoi groupé'));
             }
          }
       } catch (\Throwable $e) {
@@ -2421,18 +3247,21 @@ class PluginRpProof extends CommonDBTM {
       return $out . self::pdfScript();
    }
 
-   private static function render(string $title, string $body, int $step = 0): void {
+   private static function render(string $title, string $body, int $step = 0, array $names = []): void {
       $bar = '';
       if ($step > 0) {
-         $names = [1 => 'Vérification', 2 => 'Lecture', 3 => 'Signature'];
+         $names = $names !== [] ? $names : [1 => 'Vérification', 2 => 'Lecture', 3 => 'Signature'];
+         $total = count($names);
          $dots  = '';
-         for ($i = 1; $i <= 3; $i++) {
+         for ($i = 1; $i <= $total; $i++) {
             $dots .= '<span class="' . ($i <= $step ? 'on' : '') . '"></span>';
          }
-         $bar = '<div class="steps"><strong>Étape ' . $step . ' sur 3</strong><span class="muted">' . $names[$step] . '</span><span class="dots" aria-hidden="true">' . $dots . '</span></div>';
+         $bar = '<div class="steps"><strong>Étape ' . $step . ' sur ' . $total . '</strong><span class="muted">' . $names[$step] . '</span><span class="dots" aria-hidden="true">' . $dots . '</span></div>';
       }
       // Une page qui affiche un document a besoin de largeur ; les autres restent étroites.
       $wide = strpos($body, 'data-pdf=') !== false;
+      // Le menu des documents d'un envoi groupé, à gauche, demande davantage de largeur.
+      $wide = strpos($body, 'class="gwrap"') !== false ? 'wider' : ($wide ? 'wide' : '');
       header('Content-Type: text/html; charset=UTF-8');
       echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          . '<meta name="robots" content="noindex,nofollow"><title>' . self::h($title) . '</title><style>'
@@ -2440,7 +3269,7 @@ class PluginRpProof extends CommonDBTM {
          . 'header{background:#2f3f64;color:#fff;padding:16px 20px;font-weight:600}'
          . '.steps{display:flex;align-items:center;gap:10px;padding:10px 20px;background:#fff;border-bottom:1px solid #dadfe5;font-size:14px}'
          . '.dots{margin-left:auto;display:flex;gap:4px}.dots span{width:28px;height:6px;border-radius:3px;background:#d5dae4}.dots span.on{background:#2f3f64}'
-         . 'main{max-width:520px;margin:0 auto;padding:20px}main.wide{max-width:920px}.card{background:#fff;border:1px solid #dadfe5;border-radius:8px;padding:22px 20px}'
+         . 'main{max-width:520px;margin:0 auto;padding:20px}main.wide{max-width:920px}main.wider{max-width:1180px}.card{background:#fff;border:1px solid #dadfe5;border-radius:8px;padding:22px 20px}'
          . 'h1{font-size:22px;margin:0 0 12px}label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}'
          . 'input[type=text],input:not([type]),.code{width:100%;box-sizing:border-box;height:46px;border:1px solid #8a93a3;border-radius:6px;padding:0 12px;font:inherit;color:inherit;background:#fff}'
          . '.code{font-size:26px;font-weight:600;letter-spacing:8px;text-align:center}'
@@ -2461,8 +3290,19 @@ class PluginRpProof extends CommonDBTM {
          . '.pdfpage{display:block;width:100%;height:auto;margin:0 auto 8px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}.pdfpage:last-child{margin-bottom:0}'
          . '.pdfframe{display:block;width:100%;height:68vh;border:0;background:#fff}.open{color:#2f3f64;font-weight:700;text-decoration:underline}'
          . '.ok{width:72px;height:72px;border-radius:50%;background:#e3f3e7;color:#1e7e34;font-size:40px;line-height:72px;text-align:center;margin:8px auto 12px}'
-         . '</style></head><body><header>Signature de document</header>' . $bar
-         . '<main' . ($wide ? ' class="wide"' : '') . '><div class="card"><h1>' . self::h($title) . '</h1>' . $body . '</div></main></body></html>';
+         // Envoi groupé : menu des documents à gauche, document et signature à droite ; empilés sur un téléphone.
+         . '.gwrap{display:flex;gap:18px;align-items:flex-start}.gmain{flex:1;min-width:0}.gpos{margin-bottom:4px}'
+         . '.gmenu{flex:0 0 260px;position:sticky;top:12px;box-sizing:border-box;background:#f5f7fb;border:1px solid #dadfe5;border-radius:8px;padding:8px}'
+         . '.gmhead{display:flex;flex-direction:column;padding:4px 8px 10px;border-bottom:1px solid #dadfe5;margin-bottom:6px}'
+         . '.gitem{display:flex;align-items:center;gap:8px;padding:9px 8px;border-radius:6px;color:inherit;text-decoration:none;font-size:14px}'
+         . '.gitem:hover{background:#eaeef5}.gitem.cur{background:#fff;box-shadow:inset 3px 0 0 #2f3f64}'
+         . '.gico{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:#e6e9ef;color:#5b6270}'
+         . '.gitem.g-ok .gico{background:#e3f3e7;color:#1e7e34}.gitem.g-todo .gico{background:#fff1d6;color:#8f5a00}.gitem.g-no .gico{background:#fdeaea;color:#a61e1e}'
+         . '.glabel{flex:1;min-width:0;overflow-wrap:break-word}.gtag{flex:none;font-size:12px;color:#5b6270}'
+         . '@media (max-width:760px){.gwrap{flex-direction:column}.gmenu{position:static;flex:none;width:100%}}'
+         // Envoi groupé (étapes propres) : plusieurs documents.
+         . '</style></head><body><header>' . ($names !== [] ? 'Signature de documents' : 'Signature de document') . '</header>' . $bar
+         . '<main' . ($wide !== '' ? ' class="' . $wide . '"' : '') . '><div class="card"><h1>' . self::h($title) . '</h1>' . $body . '</div></main></body></html>';
    }
 
    // ======================================================================
@@ -2493,11 +3333,23 @@ class PluginRpProof extends CommonDBTM {
             $done++;
             continue;
          }
+         // Document d'un envoi groupé : c'est l'enveloppe qui est relancée, une fois pour tous ses documents.
+         if ((int)($r['group_id'] ?? 0) > 0) {
+            continue;
+         }
          $days  = (int)floor((strtotime($now) - strtotime((string)$r['date_creation'])) / DAY_TIMESTAMP);
          $count = (int)$r['reminders'];
          if ($count < $max && $days >= ($count + 1) * $every) {
             $DB->update(self::T_REQUEST, ['reminders' => $count + 1], ['id' => $id]);
             self::sendLink($id, true);
+            $done++;
+         }
+      }
+
+      // Envois en masse jamais partis (page fermée avant la fin) : retirés au bout d'un jour.
+      if (self::groupsReady()) {
+         foreach ($DB->request(['SELECT' => ['id'], 'FROM' => self::T_REQUEST, 'WHERE' => ['status' => 'draft', 'date_creation' => ['<', self::now(-DAY_TIMESTAMP)]]]) as $d) {
+            self::dropRequest((int)$d['id']);
             $done++;
          }
       }
@@ -2749,7 +3601,7 @@ class PluginRpProof extends CommonDBTM {
          . "</div><div class='table-responsive'><table class='table table-vcenter card-table'><thead><tr><th>Destinataire</th><th>Documents</th><th>État</th><th>Envoyée</th><th>Valable jusqu'au</th><th></th></tr></thead><tbody>";
       foreach ($reqs as $r) {
          $docs = implode(', ', array_map(static fn($d) => (string)$d['label'], (array)json_decode((string)$r['docs'], true)));
-         echo '<tr><td>' . htmlspecialchars((string)$r['signer_email']) . '</td><td>' . htmlspecialchars($docs) . '</td>'
+         echo '<tr><td>' . htmlspecialchars((string)$r['signer_email']) . '</td><td>' . htmlspecialchars($docs) . self::groupBadge($r) . '</td>'
             . "<td><span class='badge bg-orange-lt'>" . htmlspecialchars(self::statusLabel((string)$r['status'])) . '</span></td>'
             . '<td class="text-nowrap">' . Html::convDateTime((string)$r['date_creation']) . '</td><td class="text-nowrap">' . Html::convDate(substr((string)$r['date_expire'], 0, 10)) . '</td><td class="text-end">';
          if ($can_act) {

@@ -231,6 +231,11 @@ function plugin_rp_install() {
       PluginRpProof::installSchema();
    }
 
+   // Listes « Rapports à générer » : leurs vues SQL.
+   if (class_exists('PluginRpTogenerate')) {
+      PluginRpTogenerate::installViews();
+   }
+
    return true;
 }
 
@@ -241,6 +246,12 @@ function plugin_rp_uninstall() {
 
    PluginRpProfile::removeRightsFromSession();
    PluginRpProfile::removeRightsFromDB();
+
+   // Listes « Rapports à générer » : vues, colonnes et recherches sauvegardées.
+   foreach (['togenerate', 'hotlinetogenerate', 'reporttogenerate'] as $rp_list_file) {
+      include_once(PLUGIN_RP_DIR . '/inc/' . $rp_list_file . '.class.php');
+   }
+   PluginRpTogenerate::dropViews();
 
    $tables = ["glpi_plugin_rp_dataclient",
               "glpi_plugin_rp_cridetails",
@@ -409,4 +420,15 @@ function plugin_rp_MassiveActions($type) {
          }
    }
    return [];
+}
+
+/**
+ * Hook auto GLPI (Hooks::AUTO_ADD_DEFAULT_WHERE) : liste « Signatures à distance », une ligne par document —
+ * ni l'enveloppe d'un envoi groupé, ni un envoi en masse encore en préparation.
+ */
+function plugin_rp_addDefaultWhere($itemtype) {
+   if ($itemtype === 'PluginRpSignrequest' && class_exists('PluginRpProof') && PluginRpProof::groupsReady()) {
+      return PluginRpProof::rowsWhere('glpi_plugin_rp_signrequests');
+   }
+   return '';
 }

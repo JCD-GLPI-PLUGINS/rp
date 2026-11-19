@@ -65,7 +65,8 @@ if (!empty($_GET['certificate'])) {
    return;
 }
 
-Html::header(PluginRpProof::getTypeName(1), $_SERVER['PHP_SELF'], 'management', 'PluginRpCriDetail');
+// Une preuve appartient à un document de la liste : même entrée du menu que la liste.
+Html::header(PluginRpProof::getTypeName(1), $_SERVER['PHP_SELF'], 'management', 'PluginRpCriDetail', PluginRpHub::headerOption(PluginRpHub::OPT_LIST));
 $item = new PluginRpProof();
 $item->display(['id' => $id]);
 Html::footer();

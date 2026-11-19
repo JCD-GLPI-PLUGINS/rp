@@ -83,6 +83,8 @@ class PluginRpSignrequest extends CommonDBTM implements \Glpi\Search\DefaultSear
       $tab[] = ['id' => '12', 'table' => $t, 'field' => 'refuse_reason', 'name' => 'Motif du refus', 'datatype' => 'string'] + $off;
       $tab[] = ['id' => '13', 'table' => $t, 'field' => 'signer_name', 'name' => 'Signataire', 'datatype' => 'string'] + $off;
       $tab[] = ['id' => '14', 'table' => $t, 'field' => 'result', 'name' => 'Preuve', 'datatype' => 'specific', 'nosearch' => true, 'nosort' => true] + $off;
+      // Envoi groupé : combien de documents partagent le mail et le code de celui-ci.
+      $tab[] = ['id' => '15', 'table' => $t, 'field' => 'group_id', 'name' => 'Envoi groupé', 'datatype' => 'specific', 'nosearch' => true, 'nosort' => true] + $off;
       // L'entité montrée est celle du TICKET (la demande, elle, garde l'entité active du technicien, pour le rejeu).
       $tab[] = ['id' => '80', 'table' => 'glpi_entities', 'field' => 'completename', 'name' => 'Entité', 'datatype' => 'dropdown',
                 'joinparams' => ['beforejoin' => ['table' => 'glpi_tickets']]] + $off;
@@ -107,6 +109,10 @@ class PluginRpSignrequest extends CommonDBTM implements \Glpi\Search\DefaultSear
          $label = htmlspecialchars(PluginRpProof::statusLabel($s));
          $color = ['signed' => 'green', 'refused' => 'red', 'expired' => 'secondary', 'cancelled' => 'secondary'][$s] ?? 'orange';
          return "<span class='badge bg-{$color}-lt'>{$label}</span>";
+      }
+      if ($field === 'group_id') {
+         $n = (int)$values[$field] > 0 ? PluginRpProof::groupSize((int)$values[$field]) : 0;
+         return $n > 1 ? $n . ' documents' : ' ';
       }
       if ($field === 'docs' || $field === 'result') {
          $raw = (array)($options['raw_data'] ?? []);
@@ -247,6 +253,13 @@ class PluginRpSignrequest extends CommonDBTM implements \Glpi\Search\DefaultSear
          'Signature à distance : demande supprimée (' . (string)$this->fields['signer_email'] . ', '
          . mb_strtolower(PluginRpProof::statusLabel((string)$this->fields['status'])) . ')'
       );
+      // Dernier document d'un envoi groupé supprimé : son enveloppe (lien, code) part avec lui.
+      $env = (int)($this->fields['group_id'] ?? 0);
+      if ($env > 0 && countElementsInTable(self::getTable(), ['group_id' => $env]) === 0) {
+         global $DB;
+         $DB->delete(PluginRpProof::T_EVENT, ['signrequests_id' => $env, 'proofs_id' => 0]);
+         $DB->delete(self::getTable(), ['id' => $env, 'kind' => PluginRpProof::GROUP_KIND]);
+      }
    }
 
    /** Message d'une suppression refusée : le destinataire et la raison (une demande n'a pas de fiche à ouvrir). */

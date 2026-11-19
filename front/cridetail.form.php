@@ -37,7 +37,8 @@ Html::header(
    __("Rapports d'intervention", 'rp'),
    $_SERVER['PHP_SELF'],
    'management',
-   'PluginRpCriDetail'
+   'PluginRpCriDetail',
+   PluginRpHub::OPT_LIST
 );
 
 $detail->display(['id' => $id]);
