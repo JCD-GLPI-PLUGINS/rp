@@ -2,6 +2,8 @@
 
 ## 3.3.5 — 2026-11-20
 
+Licence (20/11/2026) : GNU GPL v3 ou ultérieure, la même pour tous les plugins ; texte complet dans `LICENSE` (le code d'origine sous GPL v2 ou ultérieure le permet, ses en-têtes sont gardés).
+
 **Numéro commun avec GLPI 11.** La version pour GLPI 12 porte désormais le même numéro que celle pour GLPI 11 : **3.3.5** (elle s'appelait 3.4.3). Seule l'étiquette dit la série : `rp-3.3.5_glpi11` et `rp-3.3.5_glpi12`.
 
 Même code que la 3.4.3.

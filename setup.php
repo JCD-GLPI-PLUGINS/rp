@@ -419,6 +419,7 @@ function plugin_version_rp() {
       'name'           => __('Rapport', 'rp'),
       'version'        => PLUGIN_RP_VERSION,
       'author'         => "REINERT Joris",
+      'license'        => 'GPLv3+',
       'homepage'       => 'https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/src/branch/GLPI_12/docs/index.md',
       'requirements'   => [
          'glpi' => [
