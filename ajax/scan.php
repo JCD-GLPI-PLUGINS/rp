@@ -34,7 +34,7 @@ function rp_scan_end(array $payload, int $status = 200): void {
    exit;
 }
 
-$gestion_active = Plugin::isPluginActive('gestion');
+$gestion_active = pluginRpGestionUsable();
 $gestion_webdir = $gestion_active
    ? (defined('PLUGIN_GESTION_WEBDIR') ? PLUGIN_GESTION_WEBDIR : (($GLOBALS['CFG_GLPI']['root_doc'] ?? '') . '/plugins/gestion'))
    : '';

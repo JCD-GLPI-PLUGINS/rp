@@ -33,50 +33,61 @@ proposé.
 
 ## 2. Ouvrir les droits
 
-**Administration → Profils**, le profil, onglet **Rapport / Prise en charge**. Deux lignes ouvrent les modules :
+**Administration → Profils**, le profil, onglet **Rapport / Prise en charge**. Une ligne par module :
 
-![Les deux lignes qui ouvrent les modules de l'accueil](../images/admin_droits_modules.png)
+![Les lignes qui ouvrent les modules de l'accueil](../images/admin_droits_modules.png)
 
 | Module de l'accueil | Ses pages | Il faut |
 |---|---|---|
 | **Rapports** | Tous les rapports | *Liste des rapports (tableau)* → Lecture |
-| **Rapports à générer** | Rapports hotline, Rapports d'intervention | *Liste des rapports (tableau)* → Lecture |
-| **Signature à distance** | Demandes envoyées | *Signature à distance* → Suivre les demandes |
+| **Rapports à générer** | Rapports hotline, Rapports d'intervention | *Rapports à générer* → Lecture |
+| **Signature à distance** | Demandes envoyées | *Signature à distance* → Lecture |
 
-Dans **Rapports à générer**, chaque action garde ses droits habituels :
+Dans **Rapports à générer**, consulter et générer sont deux cases :
 
-| Action | Il faut en plus |
+| Action | Il faut |
 |---|---|
-| **Générer**, un ticket ou en masse | Le type (*Rapport hotline*, *Rapport d'intervention*) → Créer, et les accès individuels |
-| **Faire signer à distance**, en masse | Le type → Créer, et *Signature à distance* → Envoyer, relancer, annuler |
+| Consulter les listes | *Rapports à générer* → Lecture |
+| **Générer**, un ticket ou en masse | *Rapports à générer* → Créer, et le type (*Rapport hotline*, *Rapport d'intervention*) → Créer, avec les accès individuels |
+| **Faire signer à distance**, en masse | Comme **Générer**, et *Signature à distance* → Créer |
 
-Aucun droit nouveau. Sans aucune de ces lignes, le menu **Gestion → Rapports d'intervention** n'apparaît pas. Un
-changement de droit se voit après un changement de profil ou une reconnexion.
+En consultation seule, la liste dit en haut quelle case manque. Sans aucune de ces lignes, le menu **Gestion →
+Rapports d'intervention** n'apparaît pas. Un changement de droit se voit après un changement de profil ou une
+reconnexion.
 
 {: .note }
-L'ancien droit Statistiques *Rapports hotline à générer* est effacé par la mise à jour de Statistiques et **n'est pas
-recopié** dans RP. Donnez *Liste des rapports (tableau) → Lecture* aux profils qui s'en servaient ; ce droit ouvre
-aussi **Tous les rapports**.
+À la mise à jour vers la 3.3.6, *Rapports à générer* est repris des droits d'avant : *Lecture* pour les profils qui
+lisaient la liste des rapports, *Créer* pour ceux qui produisaient aussi des rapports hotline ou d'intervention.
+L'ancien droit Statistiques *Rapports hotline à générer*, lui, n'a pas été recopié.
 
 ## 3. Régler les modules
 
 **Configuration → Plugins**, cliquez sur **Rapport** (ou **Configuration → Générale**, onglet **Rapport / Prise en
 charge**).
 
-![La carte Modules](../images/admin_config_modules.png)
+![La carte Activation des modules](../images/admin_config_modules.png)
 
-- Carte **Modules**, **Rapports à générer** : *Non* retire le module de l'accueil et du menu, et ses deux listes ne
-  s'ouvrent plus. *Oui* d'origine.
-- Carte **Signature à distance**, **Activer la signature à distance** : allume ou éteint le module **Signature à
-  distance** et l'action de masse du même nom. Réglage commun avec le plugin Gestion.
-- Même carte, **Mail client : domaines à ne pas proposer** : vos propres domaines. Les listes s'en servent pour
-  trouver l'**adresse du client** : celle du premier demandeur du ticket qui en a une hors de ces domaines. Un ticket
-  *sans adresse* est laissé de côté par la signature à distance en masse.
+Carte **Activation des modules**, un interrupteur par module, tous allumés d'origine :
+
+| Module | Coupé, cela disparaît |
+|---|---|
+| **Rapports** | **Tous les rapports** (liste des PDF, renvoi par mail, suppression, supervision des retards), son menu, sa carte d'accueil. Les rapports se produisent toujours depuis le ticket. |
+| **Rapports à générer** | Les deux listes, leur menu, leurs cartes d'accueil, la génération en masse. |
+| **Signature à distance** | Le bouton **Faire signer à distance** du rapport, la liste **Demandes envoyées**, sa carte, l'envoi groupé, les relances automatiques. Les demandes en attente sont **annulées** (le lien du client ne fonctionne plus) : la page le demande, avec leur nombre, avant d'enregistrer. |
+
+Un module coupé l'est pour tout le monde, quels que soient les droits : ses pages sont refusées même par leur
+adresse, et ses lignes de droits sont grisées dans les profils (voir [Droits](droits.md)). Ses données restent.
+L'interrupteur **Signature à distance** de RP ne règle que les rapports seuls ; celui de Gestion règle les bons (bon
+seul, ou rapport + bons).
+
+Carte **Signature à distance** (réglages communs avec le plugin Gestion), **Mail client : domaines à ne pas
+proposer** : vos propres domaines. Les listes s'en servent pour trouver l'**adresse du client** : celle du premier
+demandeur du ticket qui en a une hors de ces domaines. Un ticket *sans adresse* est laissé de côté par la signature à
+distance en masse.
 
 ![La carte Signature à distance](../images/admin_config_distance.png)
 
-Le module **Rapports** reste toujours là. Le détail des autres réglages est dans
-[Configuration du plugin](configuration.md).
+Le détail des autres réglages est dans [Configuration du plugin](configuration.md).
 
 ## 4. Vérifier
 

@@ -18,6 +18,7 @@ global $DB;
 
 Session::checkLoginUser();
 Session::checkRight('plugin_rp_liste', READ);
+PluginRpHub::checkModule('reports');
 
 PluginRpHub::refreshMenu();
 Html::header(

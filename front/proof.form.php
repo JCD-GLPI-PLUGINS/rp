@@ -37,8 +37,9 @@ if (isset($_POST['esign_resend']) || isset($_POST['esign_cancel'])) {
    Html::back();
 }
 
-// La suite concerne une preuve : droit de lecture de la liste des documents.
+// La suite concerne une preuve : droit de lecture de la liste des documents, module « Rapports » allumé.
 Session::checkRight('plugin_rp_liste', READ);
+PluginRpHub::checkModule('reports');
 
 $proof = $DB->request(['FROM' => PluginRpProof::T_PROOF, 'WHERE' => ['id' => $id]])->current();
 if (!$proof || !PluginRpProof::canSee($proof)) {

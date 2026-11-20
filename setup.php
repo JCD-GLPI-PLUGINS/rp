@@ -1,6 +1,6 @@
 <?php
 
-define('PLUGIN_RP_VERSION', '3.3.5');
+define('PLUGIN_RP_VERSION', '3.3.6');
 
 /**
  * Révision des fichiers JS/CSS.
@@ -220,6 +220,22 @@ if ($plugin->isInstalled('rp') && $plugin->isActivated('rp')) {
 }
 
 // Init the hooks of the plugins -Needed
+if (!function_exists('pluginRpGestionUsable')) {
+   /**
+    * Le plugin Gestion est-il utilisable par RP : actif, ET son module « Bons de livraison » allumé dans ses réglages
+    * (Gestion 1.8.7 et plus) ? Sinon RP travaille seul : ni bons dans le ticket, ni signature commune, ni scan de bon.
+    */
+   function pluginRpGestionUsable(): bool {
+      static $ok = null;
+      if ($ok === null) {
+         $ok = Plugin::isPluginActive('gestion')
+            && (!class_exists('PluginGestionHub') || !method_exists('PluginGestionHub', 'moduleOn')
+                || PluginGestionHub::moduleOn('bl'));
+      }
+      return $ok;
+   }
+}
+
 function plugin_init_rp() {
    global $PLUGIN_HOOKS, $CFG_GLPI;
 
@@ -398,7 +414,9 @@ function plugin_init_rp() {
          }
       }
       // Tableau « Rapport PDF » dans le menu Gestion
-      if(Session::getLoginUserID() && Session::haveRight('plugin_rp_liste', READ)){
+      // Entrée « Rapports d'intervention » du menu Gestion : au moins une page d'un module (l'accueil la vide sinon).
+      if(Session::getLoginUserID() && (Session::haveRight('plugin_rp_liste', READ) || Session::haveRight('plugin_rp_togenerate', READ)
+         || Session::haveRight('plugin_rp_esign', READ))){
          $PLUGIN_HOOKS["menu_toadd"]['rp']['management'] = 'PluginRpCriDetail';
       }
 

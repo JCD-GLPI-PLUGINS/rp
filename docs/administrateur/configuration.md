@@ -13,25 +13,28 @@ passe.
 
 La page est faite de cartes ; le bouton **Enregistrer** en bas les enregistre toutes.
 
-## Modules
+## Activation des modules
 
-![La carte Modules](../images/admin_config_modules.png)
+![La carte Activation des modules](../images/admin_config_modules.png)
 
-| Réglage | Effet |
+| Interrupteur | Coupé |
 |---|---|
-| **Rapports à générer** | Non : le module disparaît de l'accueil et du menu ; ses deux listes ne s'ouvrent plus. Oui d'origine. |
+| **Rapports** | **Tous les rapports**, son menu et sa carte d'accueil disparaissent ; les rapports se produisent toujours depuis le ticket. |
+| **Rapports à générer** | Les deux listes, leur menu, leurs cartes d'accueil et la génération en masse disparaissent. |
+| **Signature à distance** | Le bouton **Faire signer à distance**, la liste des demandes, sa carte, l'envoi groupé et les relances disparaissent ; les demandes en attente sont annulées, après confirmation. |
 
-Le module **Signature à distance** s'allume et s'éteint dans la carte suivante (**Activer la signature à
-distance**, réglage commun avec le plugin Gestion). Le module **Rapports** reste toujours là. La mise en place pas
-à pas (droits, réglages, adresse du client) : [Accueil et modules](modules.md).
+Tous allumés d'origine. Un module coupé disparaît partout (menu, accueil, pages, boutons, tâches) et ses lignes de
+droits sont grisées dans les profils ; ses données restent. La mise en place pas à pas (droits, réglages, adresse du
+client) : [Accueil et modules](modules.md).
 
 ## Signature à distance
 
 ![La carte Signature à distance](../images/admin_config_distance.png)
 
+Réglages communs avec le plugin Gestion. Le module lui-même s'allume ou se coupe dans **Activation des modules**.
+
 | Réglage | Effet |
 |---|---|
-| **Activer la signature à distance** | Non : le bouton **Faire signer à distance** disparaît de toutes les fenêtres de signature. Les demandes déjà envoyées restent signables. |
 | **Validité du lien (jours)** | Durée de validité du lien envoyé au client (7 d'origine). Passé ce délai, la demande est marquée *Expirée*. |
 | **Nombre de relances automatiques** | Nombre de relances par e-mail tant que le client n'a ni signé ni refusé (2 d'origine ; 0 : aucune). |
 | **Relance tous les (jours)** | Jours entre deux relances (2 d'origine) ; la première part après ce même délai. |

@@ -25,12 +25,16 @@ nav_order: 2
 | `glpi_plugin_rp_hotlinetogenerates`, `glpi_plugin_rp_reporttogenerates` | **Vues** SQL des deux listes *Rapports à générer* (une ligne par ticket). Créées à l'installation, recréées quand leur définition change (empreinte gardée dans `glpi_configs`, contexte `plugin:rp`, clés `togen_view_<type>`), retirées à la désinstallation. L'interrupteur du module : clé `module_togenerate` du même contexte (absente : allumé). |
 
 La signature à distance range ses réglages dans `glpi_configs`, contexte `plugin:esign`, **commun avec le plugin
-Gestion** (activation, modèles de mail, domaines exclus des propositions de mail client) ; elle crée le droit
+Gestion** (modèles de mail, délais, domaines exclus des propositions de mail client) ; l'interrupteur du module est
+propre à chaque plugin (`enabled_rp`, `enabled_gestion` ; l'ancien `enabled` commun n'est plus lu qu'en repli). Les
+interrupteurs des modules **Rapports** (`module_reports`) et **Rapports à générer** (`module_togenerate`) sont dans
+le contexte `plugin:rp`. Elle crée le droit
 `plugin_rp_esign` et deux modèles de notification (*Signature à distance : demande de signature*, *… : code de
 validation*, commentaire *Created by the plugin esign*).
 
-Le droit `plugin_rp_esign` porte trois cases : suivre les demandes, envoyer / relancer / annuler, supprimer les
-demandes closes (annulées, expirées, refusées). Les index de ces trois tables et de `glpi_plugin_rp_cridetails`
+Le droit `plugin_rp_esign` porte quatre cases (3.3.6) : lecture (suivre les demandes), création (envoyer / relancer /
+annuler depuis le ticket), mise à jour (relancer et annuler en masse), purge (supprimer depuis la liste toute demande
+non signée, une demande en attente étant d'abord annulée). Les index de ces trois tables et de `glpi_plugin_rp_cridetails`
 (date, document, entité et état, demande, technicien) sont posés par l'installation, et une fois à la première
 utilisation sur une installation déjà en service (`PluginRpProof::ensureIndexes()`).
 
@@ -67,7 +71,8 @@ par les anciennes versions restent lisibles : seul `glpi_documents.filepath` fai
 | `plugin_rp_supervision` | Lecture (fermé par défaut) |
 | `plugin_rp_boutons` | Bouton d'accueil (lecture), bouton des tickets (mise à jour) |
 | `plugin_rp_Signature` | Lecture, mise à jour, création, purge |
-| `plugin_rp_esign` | Suivre les demandes (lecture), envoyer / relancer / annuler (création), supprimer les demandes closes (purge) |
+| `plugin_rp_togenerate` | Lecture (consulter les listes *Rapports à générer*), création (y générer) — depuis la 3.3.6 |
+| `plugin_rp_esign` | Lecture (liste des demandes), création (envoyer / relancer / annuler depuis le ticket, envoi groupé), mise à jour (relancer et annuler en masse), purge (suppression depuis la liste) |
 
 Les anciennes versions confondaient la fiche et le rapport d'intervention sous `plugin_rp_rapport_tech` ; au premier
 changement de profil après la mise à jour, `PluginRpProfile::migrateSplitRights()` crée les droits manquants à partir

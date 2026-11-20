@@ -87,10 +87,12 @@ Un client qui n'a qu'un rapport dans l'envoi reçoit une demande ordinaire, comm
 
 | Vous pouvez… | Il vous faut le droit… |
 |---|---|
-| Ouvrir **Rapports à générer** | Liste des rapports (tableau) → Lecture |
-| **Générer**, un par un ou en masse | Le type (Rapport hotline, Rapport d'intervention) → Créer |
-| **Faire signer à distance** en masse | Le type → Créer, et Signature à distance → Envoyer, relancer, annuler |
+| Ouvrir **Rapports à générer** (consulter) | Rapports à générer → Lecture |
+| **Générer**, un par un ou en masse | Rapports à générer → Créer, et le type (Rapport hotline, Rapport d'intervention) → Créer |
+| **Faire signer à distance** en masse | Comme **Générer**, et Signature à distance → Créer |
+
+En consultation seule, un bandeau en haut de la liste dit quelle case manque.
 
 {: .note }
-L'administrateur peut éteindre le module (configuration du plugin, carte **Modules**) : il disparaît alors de
-l'accueil et du menu.
+L'administrateur peut couper le module (configuration du plugin, carte **Activation des modules**) : il disparaît
+alors de l'accueil et du menu.

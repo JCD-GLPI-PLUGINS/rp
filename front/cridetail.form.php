@@ -8,6 +8,7 @@
 
 Session::checkLoginUser();
 Session::checkRight('plugin_rp_liste', READ);
+PluginRpHub::checkModule('reports');
 
 $detail = new PluginRpCriDetail();
 

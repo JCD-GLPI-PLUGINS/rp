@@ -228,7 +228,7 @@ $headers_norm = rp_sign_headers_normalized();
 $forward_headers = rp_sign_forward_headers($headers_norm);
 $base_url = rp_sign_base_url($rootdoc, $CFG_GLPI);
 
-$gestion_available = Plugin::isPluginActive('gestion')
+$gestion_available = pluginRpGestionUsable()
    && class_exists('PluginGestionConfig')
    && file_exists(GLPI_ROOT . '/plugins/gestion/public/api/combined_sign.php');
 

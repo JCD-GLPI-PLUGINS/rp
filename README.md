@@ -28,8 +28,8 @@ RP est un plugin pour GLPI qui produit, depuis le ticket, les documents remis au
 
 | GLPI | Branche | Version du plugin | Téléchargement |
 |---|---|---|---|
-| 12.0.x | `GLPI_12` | 3.3.5 | `rp-3.3.5_glpi12` |
-| 11.0 à 11.2 | `GLPI_11` | 3.3.5 | `rp-3.3.5_glpi11` |
+| 12.0.x | `GLPI_12` | 3.3.6 | `rp-3.3.6_glpi12` |
+| 11.0 à 11.2 | `GLPI_11` | 3.3.6 | `rp-3.3.6_glpi11` |
 | 10.0 à 10.2 | `GLPI_10` | 3.1.1 (figée) | `rp-3.1.1` |
 
 Prenez la version qui correspond à votre GLPI : une version prévue pour une série de GLPI ne s'installe pas sur une autre.

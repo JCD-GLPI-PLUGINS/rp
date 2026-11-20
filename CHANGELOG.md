@@ -1,5 +1,31 @@
 # Journal des changements
 
+## 3.3.6 — 2026-11-20
+
+**Mise à jour** : aucune colonne nouvelle ; des droits et des réglages. Après la copie des fichiers, cliquer
+« Mettre à jour » puis « Activer » dans *Configuration › Plugins*, puis réactiver RP Auto si GLPI l'a désactivé.
+
+- **Activation des modules** : nouvelle carte en haut des réglages, un interrupteur par module — **Rapports** (Tous
+  les rapports), **Rapports à générer**, **Signature à distance**. Un module coupé disparaît partout : carte
+  d'accueil, menu, pages (refusées même par leur adresse), boutons, tâche automatique. Ses lignes de droits sont
+  grisées dans les profils : gardées, elles se modifient quand le module est rallumé. L'interrupteur de la
+  signature à distance, commun avec Gestion jusqu'ici, est propre à chaque plugin (il reprend la valeur d'avant) ;
+  le couper annule les demandes en attente, après une confirmation qui donne leur nombre.
+- **Nouveau droit « Rapports à générer »** : *Lecture* pour consulter les deux listes, *Créer* pour y générer (il
+  faut aussi *Créer* sur le type de rapport, comme dans le ticket). À la mise à jour : *Lecture* aux profils qui
+  lisaient la liste des rapports, *Créer* à ceux qui produisaient aussi des rapports hotline ou d'intervention.
+  *Liste des rapports (tableau) → Lecture* n'ouvre plus que **Tous les rapports**. En consultation seule, la liste
+  dit quelle case manque.
+- **Droit « Signature à distance » en colonnes standard de GLPI**, une case par geste : *Lecture* = la liste des
+  demandes, sa carte et son compteur (jusqu'ici, n'importe quelle case l'ouvrait) ; *Créer* = envoyer, relancer,
+  annuler depuis le ticket, et l'envoi groupé ; *Mettre à jour* (nouveau) = actions de masse **Relancer** et
+  **Annuler la demande** de la liste ; *Purger* = la suppression depuis la liste. À la mise à
+  jour, *Mettre à jour* est donné aux profils qui avaient *Lecture* et *Créer*.
+- **Suppression des demandes** : toute demande non signée se supprime ; une demande en attente est d'abord annulée
+  (le lien du client ne fonctionne plus). Une demande signée reste gardée avec la preuve du document.
+- Avec **Gestion 1.8.7** : son module **Bons de livraison** coupé, RP fait comme si Gestion était absent (ni bons
+  dans le ticket, ni signature commune, ni scan de bon).
+
 ## 3.3.5 — 2026-11-20
 
 Licence (20/11/2026) : GNU GPL v3 ou ultérieure, la même pour tous les plugins ; texte complet dans `LICENSE` (le code d'origine sous GPL v2 ou ultérieure le permet, ses en-têtes sont gardés).

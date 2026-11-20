@@ -1465,7 +1465,7 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
                      // « Signature Rapport + BL », défaut Rapport + BL) que depuis l'onglet
                      // Gestion. Sans Gestion (ou sans BL), comportement inchangé : rapport seul.
                      $rp_report_onclick = "rp_loadCriForm(\"showCriForm\", \"$modalrapport\", " . json_encode($params) . ");";
-                     if (Plugin::isPluginActive('gestion') && class_exists('PluginGestionCri')) {
+                     if (pluginRpGestionUsable() && class_exists('PluginGestionCri')) {
                         $unsigned_bl = $DB->request([
                            'SELECT' => ['id'],
                            'FROM'   => 'glpi_plugin_gestion_surveys',

@@ -236,6 +236,13 @@ function plugin_rp_install() {
       PluginRpTogenerate::installViews();
    }
 
+   // update 3.3.6 : modules (Rapports, Rapports à générer, Signature à distance) et droit « Rapports à générer ».
+   // Après le moteur de signature, qui pose son interrupteur propre à RP et le droit « Mettre à jour ».
+   if ($DB->tableExists("glpi_plugin_rp_configs") && version_compare(PLUGIN_RP_VERSION, '3.3.5', '>')) {
+      include_once(PLUGIN_RP_DIR . "/install/update_335_336.php");
+      update_335_336();
+   }
+
    return true;
 }
 

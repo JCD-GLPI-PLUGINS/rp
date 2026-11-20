@@ -43,7 +43,7 @@ signatures, et se range dans le ticket. Le client peut le recevoir par mail.
 
 Chaque compteur ouvre sa liste. En haut de chaque page d'un module, la barre **Accueil** ramène ici et donne les
 autres pages du module. Vous ne voyez que les modules dont vous pouvez ouvrir au moins une page ; l'administrateur
-peut aussi éteindre **Rapports à générer** et la signature à distance.
+peut aussi couper chacun des trois modules.
 
 ## Les mots à connaître
 
@@ -68,10 +68,13 @@ demandez-le à votre administrateur.
 | Supprimer définitivement un document | Le type → Purger |
 | Ouvrir la page mobile d'un ticket | Interface mobile (QR code) → Lecture |
 | Voir et copier le **lien mobile** | Partage du lien mobile depuis le ticket → Lecture |
-| Ouvrir l'accueil, **Tous les rapports** et **Rapports à générer** | Liste des rapports (tableau) → Lecture |
-| Faire signer un rapport à distance | Signature à distance → Envoyer, relancer, annuler |
-| Suivre les demandes de signature à distance | Signature à distance → Suivre les demandes |
-| Supprimer une demande annulée, expirée ou refusée | Signature à distance → Supprimer |
+| Ouvrir l'accueil et **Tous les rapports** | Liste des rapports (tableau) → Lecture |
+| Consulter **Rapports à générer** | Rapports à générer → Lecture |
+| Y **générer** des rapports | Rapports à générer → Créer, et le type → Créer |
+| Faire signer un rapport à distance, relancer, annuler (dans le ticket) | Signature à distance → Créer |
+| Suivre les demandes de signature à distance (liste) | Signature à distance → Lecture |
+| Relancer ou annuler en masse depuis la liste | Signature à distance → Lecture et Mettre à jour |
+| Supprimer une demande depuis la liste | Signature à distance → Lecture et Purger |
 | Enregistrer votre signature | Signature technicien |
 | Exporter les PDF de plusieurs tickets | Export massif Rapport PDF (action massive) → Créer |
 
