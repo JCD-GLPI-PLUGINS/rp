@@ -37,7 +37,7 @@ Pour une intervention sur place, il n'y a qu'une étape : le **rapport d'interve
 visite. Pour une assistance à distance, le **rapport hotline**. Avec le plugin **Gestion**, le client signe le rapport
 **et** les bons de livraison en une seule fois.
 
-## Nouveau dans la version 3.4.3 (GLPI 12) et 3.3.5 (GLPI 11)
+## Nouveau dans la version 3.3.5
 
 - **Accueil en modules** : **Gestion → Rapports d'intervention** ouvre les compteurs, puis une carte par module.
 - **Rapports hotline à générer** : la liste quitte le plugin Statistiques et rejoint RP.
@@ -52,7 +52,7 @@ Mode d'emploi : [Rapports à générer](utilisateur/a-generer.md). Mise en place
 | GLPI | Version du plugin | Branche |
 |---|---|---|
 | GLPI 11.0.x | 3.3.5 | `GLPI_11` |
-| GLPI 12.0.x | 3.4.3 | `GLPI_12` |
+| GLPI 12.0.x | 3.3.5 | `GLPI_12` |
 
 Les écrans sont les mêmes dans les deux versions. Les captures de cette documentation viennent d'une instance de
 test : **toutes les données sont fictives** (clients, tickets, matériel, signatures).

@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 3.3.5 — 2026-11-20
+
+**Numéro commun avec GLPI 11.** La version pour GLPI 12 porte désormais le même numéro que celle pour GLPI 11 : **3.3.5** (elle s'appelait 3.4.3). Seule l'étiquette dit la série : `rp-3.3.5_glpi11` et `rp-3.3.5_glpi12`.
+
+Même code que la 3.4.3.
+
+Aucun changement de base. Mise à jour : remplacer le dossier du plugin, puis « Mettre à jour » dans Configuration → Plugins (GLPI le propose, le numéro ayant changé), puis « Activer ».
+
 ## 3.4.3 — 2026-11-18
 
 **Mise à jour de la base** : une colonne (envoi groupé) et deux vues SQL. Après la copie des fichiers, cliquer
@@ -12,7 +20,7 @@
   liste des rapports sont retirés. Réglage nouveau : carte **Modules**, *Rapports à générer* (Oui / Non).
 - **Rapports hotline à générer : déplacés du plugin Statistiques vers RP.** La liste des tickets facturés en crédit
   sans rapport hotline devient le sous-onglet **Rapports hotline** du nouveau module **Rapports à générer** ;
-  Statistiques 1.1.0 ne la contient plus. L'ancien droit de Statistiques n'est pas recopié : donner *Liste des
+  Statistiques 1.0.0 ne la contient plus. L'ancien droit de Statistiques n'est pas recopié : donner *Liste des
   rapports (tableau) → Lecture* aux profils qui s'en servaient.
 - **Nouveau : rapports d'intervention à générer.** Second sous-onglet, présenté et utilisé de la même façon : les
   tickets résolus ou clos, avec au moins une tâche, sans rapport et sans crédit consommé.
