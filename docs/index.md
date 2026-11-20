@@ -37,6 +37,16 @@ Pour une intervention sur place, il n'y a qu'une étape : le **rapport d'interve
 visite. Pour une assistance à distance, le **rapport hotline**. Avec le plugin **Gestion**, le client signe le rapport
 **et** les bons de livraison en une seule fois.
 
+## Nouveau dans la version 3.3.6
+
+- **Activation des modules** : chaque module (**Rapports**, **Rapports à générer**, **Signature à distance**) s'allume
+  ou se coupe dans les réglages ; coupé, il disparaît partout et ses droits sont grisés dans les profils.
+- **Droit « Rapports à générer »** : consulter (Lecture) et générer (Créer) sont deux cases.
+- **Signature à distance** : une case par geste — suivre (Lecture), envoyer depuis le ticket (Créer), relancer et
+  annuler en masse (Mettre à jour), supprimer (Purger).
+
+Mise en place : [Accueil et modules](administrateur/modules.md) et [Droits](administrateur/droits.md).
+
 ## Nouveau dans la version 3.3.5
 
 - **Accueil en modules** : **Gestion → Rapports d'intervention** ouvre les compteurs, puis une carte par module.
@@ -51,8 +61,8 @@ Mode d'emploi : [Rapports à générer](utilisateur/a-generer.md). Mise en place
 
 | GLPI | Version du plugin | Branche |
 |---|---|---|
-| GLPI 11.0.x | 3.3.5 | `GLPI_11` |
-| GLPI 12.0.x | 3.3.5 | `GLPI_12` |
+| GLPI 11.0.x | 3.3.6 | `GLPI_11` |
+| GLPI 12.0.x | 3.3.6 | `GLPI_12` |
 
 Les écrans sont les mêmes dans les deux versions. Les captures de cette documentation viennent d'une instance de
 test : **toutes les données sont fictives** (clients, tickets, matériel, signatures).

@@ -66,7 +66,7 @@ nav_order: 1
 ## L'accueil et ses modules
 
 `front/index.php` est la page de l'entrée **Gestion → Rapports d'intervention**. `PluginRpHub::modules()` décrit les
-modules et leurs pages (clé, libellé, icône, adresse, droit déjà calculé) ; `visibleModules()` ne garde que les pages
+modules et leurs pages (clé, libellé, icône, adresse, droit déjà calculé) ; `moduleOn()` lit l'interrupteur de chacun, `checkModule()` refuse la page d'un module coupé ; `visibleModules()` ne garde que les pages
 permises, une fois par page servie. Le même tableau construit l'accueil (`showHub()` : compteurs, puis une carte par
 module), la barre du module en haut de chaque page (`showTabBar()` : *Accueil*, puis les pages du module) et l'entrée
 du menu (`menuContent()`, rendue par `PluginRpCriDetail::getMenuContent()`) : une option par page pour le fil
@@ -74,9 +74,9 @@ d'Ariane et *Chercher dans le menu*, une seule (*À générer*) pour les deux li
 
 | Module | Pages | Visible si |
 |---|---|---|
-| **Rapports** | *Tous les rapports* (`cridetail.php`) | `plugin_rp_liste` → Lecture |
-| **Rapports à générer** | *Rapports hotline*, *Rapports d'intervention* | interrupteur `module_togenerate` (`glpi_configs`, contexte `plugin:rp`), `plugin_rp_liste` → Lecture, plugins et tables sources (*Crédit* pour la hotline) |
-| **Signature à distance** | *Demandes envoyées* (`signrequest.php`) | interrupteur commun (contexte `plugin:esign`, clé `enabled`) et droit `plugin_rp_esign` (suivre) |
+| **Rapports** | *Tous les rapports* (`cridetail.php`) | interrupteur `module_reports` (`glpi_configs`, contexte `plugin:rp`), `plugin_rp_liste` → Lecture |
+| **Rapports à générer** | *Rapports hotline*, *Rapports d'intervention* | interrupteur `module_togenerate` (`plugin:rp`), `plugin_rp_togenerate` → Lecture (générer : → Créer, et le type → Créer), plugins sources présents |
+| **Signature à distance** | *Demandes envoyées* (`signrequest.php`) | interrupteur `enabled_rp` (contexte `plugin:esign`, propre à RP depuis la 3.3.6) et droit `plugin_rp_esign` → Lecture |
 
 Un module sans page permise n'a ni carte ni option du menu ; sans aucun module, l'entrée disparaît. Les compteurs de
 l'accueil sont ceux des listes : `PluginRpTogenerate::pendingCount()` passe la recherche par défaut d'une liste au

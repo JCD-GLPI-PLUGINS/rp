@@ -40,10 +40,21 @@ class PluginRpProfile extends Profile {
       $profile = new Profile();
       $profile->getFromDB($profiles_id);
 
-      $rights = $this->getAllRights();
-      $profile->displayRightsChoiceMatrix($rights, ['canedit'       => $canedit,
-                                                    'default_class' => 'tab_bg_2',
-                                                    'title'         => __('General')]);
+      // Lignes d'un module coupé dans les réglages : montrées à part, grisées, HORS du formulaire. Une case en lecture
+      // seule de GLPI envoie quand même « 0 » : dans le formulaire, l'enregistrement effacerait ces droits.
+      $on  = [];
+      $off = [];
+      foreach ($this->getAllRights() as $right) {
+         if (!empty($right['module']) && class_exists('PluginRpHub') && !PluginRpHub::moduleOn($right['module'])) {
+            $right['row_class'] = 'text-muted';
+            $off[] = $right;
+         } else {
+            $on[] = $right;
+         }
+      }
+      $profile->displayRightsChoiceMatrix($on, ['canedit'       => $canedit,
+                                                'default_class' => 'tab_bg_2',
+                                                'title'         => __('General')]);
       if ($canedit
           && $closeform) {
          echo "<div class='center'>";
@@ -53,6 +64,27 @@ class PluginRpProfile extends Profile {
          Html::closeForm();
       }
       echo "</div>";
+      if ($off !== []) {
+         $labels = [];
+         foreach ($off as $right) {
+            $labels[PluginRpHub::moduleLabel($right['module'])] = true;
+         }
+         echo "<div class='firstbloc plugin-rp-rights-off'>";
+         echo "<div class='alert alert-secondary d-flex align-items-center mb-2'><i class='ti ti-plug-off me-2 fs-2'></i><div>"
+            . htmlescape(sprintf(
+               _n('Module coupé dans les réglages du plugin : %s.', 'Modules coupés dans les réglages du plugin : %s.', count($labels), 'rp'),
+               implode(', ', array_keys($labels))
+            ))
+            . ' ' . htmlescape(_n('Ses droits sont gardés ; ils se modifient ici quand le module est rallumé.',
+               'Leurs droits sont gardés ; ils se modifient ici quand les modules sont rallumés.', count($labels), 'rp')) . '</div></div>';
+         echo "<style>.plugin-rp-rights-off table { opacity: .55; } .plugin-rp-rights-off input { pointer-events: none; }</style>";
+         $profile->displayRightsChoiceMatrix($off, ['canedit'       => false,
+                                                    'default_class' => 'tab_bg_2',
+                                                    'title'         => __('Modules coupés', 'rp')]);
+         echo '</div>';
+      }
+
+      echo "<p class='text-muted'><i class='ti ti-plug me-1'></i>" . htmlescape(__("Modules (Configuration › Rapport › Activation des modules) : un module coupé disparaît partout — menu, accueil, pages, boutons, tâches — et ses lignes de droits sont grisées ci-dessus.", 'rp')) . '</p>';
 
       echo "<p style='text-transform: uppercase; text-decoration: underline;'>Fiche de prise en charge / Rapport d'intervention / Rapport hotline : </p>";
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Lecture : </b> Affichage des tableaux. <br>";
@@ -72,14 +104,19 @@ class PluginRpProfile extends Profile {
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Purger : </b> Suppression définitive du rapport d'atelier (PDF + ligne). <br><br>";
 
       echo "<p style='text-transform: uppercase; text-decoration: underline;'>Liste des rapports (tableau) : </p>";
-         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Lecture : </b> L'accueil (menu Gestion › Rapports d'intervention), le tableau « Tous les rapports » et les listes « Rapports à générer », avec les filtres GLPI. <br>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Lecture : </b> Le tableau « Tous les rapports » (module « Rapports »), avec les filtres GLPI, et sa carte sur l'accueil (menu Gestion › Rapports d'intervention). <br>";
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Mise à jour : </b> Action de masse « Modifier » de la liste (signataire, e-mail, envoyé par e-mail, date, type de rapport, entité) et bouton « Renvoyer par mail » de la fiche. <br>";
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Purger : </b> Suppression définitive d'une ligne du tableau. <br><br>";
 
+      echo "<p style='text-transform: uppercase; text-decoration: underline;'>Rapports à générer : </p>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Lecture : </b> Listes « Rapports hotline » et « Rapports d'intervention » à générer, en consultation seule, et leurs cartes sur l'accueil. <br>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Créer : </b> Bouton « Générer » de chaque ligne et action de masse « Générer les rapports ». Il faut aussi « Créer » sur « Rapport hotline » (liste hotline) ou sur « Rapport d'intervention » (liste des interventions), comme dans le ticket. <br><br>";
+
       echo "<p style='text-transform: uppercase; text-decoration: underline;'>Signature à distance : </p>";
-         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Suivre les demandes : </b> Liste « Signatures à distance » : demandes en attente, signées, refusées. <br>";
-         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Envoyer, relancer, annuler : </b> Bouton « Faire signer à distance » du rapport d'intervention et du rapport hotline, et action de masse « Faire signer à distance » des listes « Rapports à générer ». <br>";
-         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Supprimer : </b> Suppression définitive, depuis la liste, des demandes annulées, expirées ou refusées. <br><br>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Lecture : </b> Liste « Demandes envoyées » (en attente, signées, refusées), sa carte sur l'accueil et son compteur. <br>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Créer : </b> Dans le ticket, bouton « Faire signer à distance » du rapport d'intervention et du rapport hotline (envoyer), relancer et annuler ; action de masse « Faire signer à distance » des listes « Rapports à générer ». <br>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Mise à jour : </b> Actions de masse « Relancer » et « Annuler la demande » de la liste (avec Lecture). <br>";
+         echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Purger : </b> Suppression depuis la liste (avec Lecture) : une demande en attente est d'abord annulée, le lien du client ne fonctionne plus ; une demande signée est gardée avec la preuve du document. <br><br>";
 
       echo "<p style='text-transform: uppercase; text-decoration: underline;'>Boutons flottants : </p>";
          echo "&emsp;&emsp;&emsp;<b style='text-transform: uppercase;'> Bouton d'accueil (scanner / rechercher) : </b> Ouvre le modal « Scanner / Rechercher » depuis la page d'accueil : identification d'un BL, d'un ticket ou d'un QR code, et recherche par mot-clé dans les tickets. <br>";
@@ -163,6 +200,7 @@ class PluginRpProfile extends Profile {
          ['itemtype' => 'PluginRpCriDetail',
             'label'    => __('Liste des rapports (tableau)', 'rp'),
             'field'    => 'plugin_rp_liste',
+            'module'   => 'reports',
             'rights'   => [READ    => __('Read'),
                            UPDATE  => __('Update'),
                            PURGE   => __('Delete permanently')]
@@ -177,18 +215,34 @@ class PluginRpProfile extends Profile {
          ['itemtype' => 'PluginRpCriDetail',
             'label'    => __('Supervision des rapports en attente', 'rp'),
             'field'    => 'plugin_rp_supervision',
+            'module'   => 'reports',
             'rights'   => [READ => __('Read')]
          ],
          /*
-          * Signature à distance (PluginRpProof) : suivre les demandes, en envoyer. Le droit est créé par le
-          * moteur de signature, et donné d'office aux profils qui créent déjà des rapports.
+          * Listes « Rapports à générer » : les consulter (Lecture) et y générer (Créer) sont deux droits. Générer
+          * demande aussi « Créer » sur le rapport de la liste (hotline ou intervention), comme dans le ticket.
+          */
+         ['itemtype' => 'PluginRpCriDetail',
+            'label'    => __('Rapports à générer', 'rp'),
+            'field'    => 'plugin_rp_togenerate',
+            'module'   => 'togenerate',
+            'rights'   => [READ   => __('Read'),
+                           CREATE => __('Create')]
+         ],
+         /*
+          * Signature à distance (PluginRpProof) : Lecture = suivre les demandes (liste), Créer = envoyer, relancer,
+          * annuler depuis le ticket, Mettre à jour = relancer et annuler en masse, Purger = la
+          * suppression depuis la liste. Colonnes standard de GLPI : aucune colonne à part. Le droit est créé par
+          * le moteur de signature, et donné d'office aux profils qui créent déjà des rapports.
           */
          ['itemtype' => 'PluginRpCriDetail',
             'label'    => __('Signature à distance', 'rp'),
             'field'    => 'plugin_rp_esign',
-            'rights'   => [READ   => __('Suivre les demandes', 'rp'),
-                           CREATE => __('Envoyer, relancer, annuler', 'rp'),
-                           PURGE  => __('Supprimer', 'rp')]
+            'module'   => 'remote',
+            'rights'   => [READ   => __('Read'),
+                           CREATE => __('Create'),
+                           UPDATE => __('Update'),
+                           PURGE  => __('Delete permanently')]
          ],
          ['itemtype' => 'PluginRpCriDetail',
             'label'    => __('Boutons flottants', 'rp'),
@@ -401,6 +455,7 @@ class PluginRpProfile extends Profile {
                                     'plugin_rp_lien_mobile'             => READ,
                                     'plugin_rp_rapport_preparation'     => ALLSTANDARDRIGHT,
                                     'plugin_rp_liste'                   => READ | UPDATE | PURGE,
+                                    'plugin_rp_togenerate'              => READ | CREATE,
                                     // Fermé par défaut : la supervision expose ce
                                     // qui n'a pas été fait, elle s'ouvre
                                     // volontairement, profil par profil.

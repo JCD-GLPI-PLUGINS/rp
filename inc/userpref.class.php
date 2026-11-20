@@ -102,7 +102,7 @@ class PluginRpUserpref extends CommonDBTM {
    static function hasBl(): bool {
       global $DB;
 
-      return Plugin::isPluginActive('gestion')
+      return pluginRpGestionUsable()
          && $DB->tableExists('glpi_plugin_gestion_surveys')
          && Session::haveRight('plugin_gestion_survey', READ);
    }
@@ -123,7 +123,7 @@ class PluginRpUserpref extends CommonDBTM {
     * bouton pour un plugin qui ne répond plus.
     */
    static function hasGestionRight(string $button): bool {
-      return Plugin::isPluginActive('gestion')
+      return pluginRpGestionUsable()
          && Session::haveRight('plugin_gestion_boutons', $button === 'fab_home' ? READ : UPDATE);
    }
 

@@ -157,7 +157,7 @@ $status_name = Ticket::getStatus((int)$ticket->fields['status']);
  * singulier et repartait en croyant n'en avoir qu'un a faire signer. Le
  * formulaire, lui, les a toujours tous proposes — c'est la page qui mentait.
  */
-$gestion_active   = Plugin::isPluginActive('gestion') && class_exists('PluginGestionCri');
+$gestion_active   = pluginRpGestionUsable() && class_exists('PluginGestionCri');
 $gestion_bl_id    = 0;   // point d'entree du formulaire : le plus ancien bon non signe
 $gestion_names    = [];  // libelles, dans l'ordre d'affichage
 $gestion_unsigned = 0;

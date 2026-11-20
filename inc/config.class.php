@@ -41,16 +41,14 @@ class PluginRpConfig extends CommonDBTM {
          echo "</table></div></div></div>";
       };
 
-      // Modules de l'accueil : « Rapports à générer » (la signature à distance a son interrupteur dans sa carte).
-      if (class_exists('PluginRpHub') && class_exists('PluginRpTogenerate')) {
-         $openCard(__('Modules', 'rp'));
+      // Activation des modules : « Rapports », « Rapports à générer », « Signature à distance ».
+      if (class_exists('PluginRpHub')) {
          PluginRpHub::showConfig();
-         $closeCard();
       }
 
-      // Signature à distance : interrupteur et modèles de mail (réglages communs avec le plugin Gestion).
+      // Signature à distance : délais, relances et modèles de mail (réglages communs avec le plugin Gestion).
       if (class_exists('PluginRpProof') && PluginRpProof::ready()) {
-         $openCard(__('Signature à distance', 'rp'));
+         $openCard(__('Signature à distance', 'rp'), htmlescape(__("Réglages communs avec le plugin Gestion. Le module s'allume ou se coupe dans « Activation des modules ».", 'rp')));
          PluginRpProof::showConfig('table');
          $closeCard();
       }

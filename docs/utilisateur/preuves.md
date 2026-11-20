@@ -70,7 +70,8 @@ référence suffit à retrouver la preuve.
   pdf.js (chargée depuis cdn.jsdelivr.net) ; si elle n'est pas joignable, le navigateur affiche le PDF lui-même.
 - Les e-mails partent par la messagerie de GLPI. Sur une instance d'essai où les notifications sont coupées, le
   lien est montré au technicien et le code affiché sur la page, pour pouvoir essayer.
-- L'onglet **Preuve** et la colonne **Preuve** demandent le droit de lecture sur la liste des rapports.
+- L'onglet **Preuve** et la colonne **Preuve** demandent le droit de lecture sur la liste des rapports, et le
+  module **Rapports** allumé.
 - Les nouveaux noms du menu apparaissent à la connexion suivante : GLPI garde le menu en mémoire le temps de la
   session.
 

@@ -27,7 +27,8 @@ if (!defined('GLPI_ROOT')) {
 
 abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\DefaultSearchRequestInterface {
 
-   public static $rightname = 'plugin_rp_liste';
+   /** Droit « Rapports à générer » : Lecture = consulter les listes, Créer = y générer (3.3.6). */
+   public static $rightname = 'plugin_rp_togenerate';
 
    const RP_TABLE            = 'glpi_plugin_rp_cridetails';
    const CREDIT_TABLE        = 'glpi_plugin_credit_tickets';
@@ -159,7 +160,7 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
    // Droits : lecture seule, gestes réservés
    // ------------------------------------------------------------------
 
-   /** Module allumé, droit de lecture de la liste des rapports, ET plugins sources présents (sans eux, pas de vue). */
+   /** Module allumé, droit « Rapports à générer » en lecture, ET plugins sources présents (sans eux, pas de vue). */
    static function canView(): bool {
       return self::moduleOn() && Session::haveRight(self::$rightname, READ) && static::isAvailable();
    }
@@ -180,9 +181,25 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
       return false;
    }
 
-   /** Générer : mêmes règles que le bouton de l'onglet du ticket (droit du profil et accès individuels). */
+   /**
+    * Générer : droit « Rapports à générer » en création, ET mêmes règles que le bouton de l'onglet du ticket pour
+    * ce rapport (droit du profil et accès individuels) : la liste n'ouvre jamais plus que le ticket.
+    */
    static function canGenerate(): bool {
-      return PluginRpAccess::canUse(static::accessKey(), CREATE);
+      return static::canView() && Session::haveRight(self::$rightname, CREATE)
+         && PluginRpAccess::canUse(static::accessKey(), CREATE);
+   }
+
+   /** Pourquoi la génération est fermée à ce profil (vide quand elle est ouverte). */
+   static function generateRefusal(): string {
+      if (static::canGenerate()) {
+         return '';
+      }
+      if (!Session::haveRight(self::$rightname, CREATE)) {
+         return __("Consultation seule : la génération demande le droit « Rapports à générer › Créer » du profil.", 'rp');
+      }
+      $label = (string)(PluginRpAccess::getFeatures()[static::accessKey()]['label'] ?? static::tabLabel());
+      return sprintf(__("Consultation seule : la génération demande aussi le droit « %s › Créer » du profil (ou une règle d'accès individuelle vous en exclut).", 'rp'), $label);
    }
 
    /** Faire signer à distance en masse : droit « Envoyer » de la signature à distance, et production du rapport. */
@@ -271,7 +288,8 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
          }
       }
       try {
-         Config::deleteConfigurationValues('plugin:rp', [self::CFG_MODULE]);
+         // Interrupteurs des modules et marque de la reprise des droits (3.3.6) : partent avec le plugin.
+         Config::deleteConfigurationValues('plugin:rp', [self::CFG_MODULE, 'module_reports', 'togenerate_rights']);
       } catch (\Throwable $e) {
          Toolbox::logInFile('plugin-rp', 'Rapports à générer (désinstallation) : ' . $e->getMessage() . "\n");
       }
@@ -837,9 +855,8 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
       }
       // Zone d'erreur de la fenêtre du plugin : rp_loadCriForm y écrit quand le formulaire est refusé.
       echo "<div id='rp_cri_error' class='alert alert-danger' style='display:none'></div>";
-      if (!static::canGenerate()) {
-         echo "<div class='alert alert-info'><i class='ti ti-lock me-2'></i>"
-            . __s("Votre profil n'a pas le droit de produire ce rapport : la liste est consultable, la génération est réservée.", 'rp') . '</div>';
+      if (($refusal = static::generateRefusal()) !== '') {
+         echo "<div class='alert alert-info'><i class='ti ti-lock me-2'></i>" . htmlescape($refusal) . '</div>';
       }
       Search::show(static::class);
       static::listScript();

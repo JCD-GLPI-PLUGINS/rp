@@ -412,7 +412,8 @@ class PluginRpProof extends CommonDBTM {
          global $DB;
          $cfg = Config::getConfigurationValues(self::CFG);
          if (!empty($cfg['rights_rp']) && !empty($cfg['tpl_init']) && array_key_exists('mail_exclude', $cfg)
-             && !empty($cfg['purge_rp']) && !empty($cfg['index_rp'])) {
+             && !empty($cfg['purge_rp']) && !empty($cfg['index_rp']) && !empty($cfg['update_rp'])
+             && array_key_exists('enabled_rp', $cfg)) {
             return;
          }
          if ($clock_set) {
@@ -429,7 +430,7 @@ class PluginRpProof extends CommonDBTM {
                }
             }
             if ($ids !== []) {
-               $DB->update('glpi_profilerights', ['rights' => READ | CREATE], ['name' => self::REMOTE_RIGHT, 'profiles_id' => array_keys($ids), 'rights' => 0]);
+               $DB->update('glpi_profilerights', ['rights' => READ | CREATE | UPDATE], ['name' => self::REMOTE_RIGHT, 'profiles_id' => array_keys($ids), 'rights' => 0]);
             }
             Config::setConfigurationValues(self::CFG, ['rights_rp' => 1]);
          }
@@ -464,6 +465,27 @@ class PluginRpProof extends CommonDBTM {
             Config::setConfigurationValues(self::CFG, ['index_rp' => 1]);
             self::ensureIndexes();
          }
+         // Module « Signature à distance » propre à ce plugin : il reprend l'interrupteur commun d'avant, partagé
+         // avec l'autre plugin de signature. Coupé, plus aucune demande ne reste en attente (liens des clients coupés).
+         if (!array_key_exists('enabled_rp', $cfg)) {
+            $on = (string)($cfg['enabled'] ?? '1') !== '0';
+            Config::setConfigurationValues(self::CFG, ['enabled_rp' => $on ? 1 : 0]);
+            self::$switch = null;
+            if (!$on) {
+               self::cancelAllPending();
+            }
+         }
+         // « Mettre à jour » (actions massives Relancer et Annuler de la liste des demandes) : donné une fois aux
+         // profils qui suivent ET envoient des demandes ; ils faisaient ces gestes jusqu'ici avec « Envoyer ».
+         if (empty($cfg['update_rp'])) {
+            Config::setConfigurationValues(self::CFG, ['update_rp' => 1]);
+            foreach ($DB->request(['SELECT' => ['id', 'rights'], 'FROM' => 'glpi_profilerights', 'WHERE' => ['name' => self::REMOTE_RIGHT]]) as $row) {
+               $have = (int)$row['rights'];
+               if (($have & (READ | CREATE)) === (READ | CREATE) && ($have & UPDATE) === 0) {
+                  $DB->update('glpi_profilerights', ['rights' => $have | UPDATE], ['id' => (int)$row['id']]);
+               }
+            }
+         }
       } catch (\Throwable $e) {
          self::log('ensureSetup : ' . $e->getMessage());
       } finally {
@@ -493,19 +515,32 @@ class PluginRpProof extends CommonDBTM {
       return $cache[$pid];
    }
 
-   /** Le profil peut-il envoyer, relancer et annuler une demande de signature à distance ? */
+   /*
+    * Droit « Signature à distance » du profil, une case par geste, et rien quand le module est coupé :
+    *   Lecture        : la liste des demandes, sa carte d'accueil, son entrée de menu, ses compteurs ;
+    *   Créer          : envoyer, relancer, annuler depuis le ticket, et l'envoi groupé ;
+    *   Mettre à jour  : les actions massives « Relancer » et « Annuler » de la liste (avec Lecture) ;
+    *   Purger         : la suppression définitive dans la liste (avec Lecture).
+    */
+
+   /** Envoyer, relancer, annuler une demande depuis le ticket (et l'envoi groupé) : case « Créer ». */
    static function canRemote(): bool {
-      return (self::remoteRights() & CREATE) === CREATE;
+      return self::remoteSwitch() && (self::remoteRights() & CREATE) === CREATE;
    }
 
-   /** Le profil peut-il suivre les demandes (liste « Signatures à distance ») ? */
+   /** Suivre les demandes (liste, carte d'accueil, menu, compteurs) : case « Lecture ». */
    static function canFollow(): bool {
-      return (self::remoteRights() & (READ | CREATE | PURGE)) !== 0;
+      return self::remoteSwitch() && (self::remoteRights() & READ) === READ;
    }
 
-   /** Le profil peut-il supprimer une demande close (annulée, expirée, refusée) ? */
+   /** Relancer et annuler en masse depuis la liste : cases « Lecture » et « Mettre à jour ». */
+   static function canMassUpdate(): bool {
+      return self::canFollow() && (self::remoteRights() & UPDATE) === UPDATE;
+   }
+
+   /** Supprimer définitivement depuis la liste : cases « Lecture » et « Purger ». */
    static function canPurgeRequests(): bool {
-      return (self::remoteRights() & PURGE) === PURGE;
+      return self::canFollow() && (self::remoteRights() & PURGE) === PURGE;
    }
 
    /** Sans le droit du profil, la demande est refusée : le message est posé pour le technicien. */
@@ -685,9 +720,6 @@ class PluginRpProof extends CommonDBTM {
          : "<tr class='tab_bg_1'><td>" . $label . $tip($help) . '</td><td>';
       $close = $layout === 'grid' ? '</div>' : '</td></tr>';
 
-      echo $open($layout === 'grid' ? 'Signature à distance' : 'Activer la signature à distance', 'Oui : le bouton « Faire signer à distance » est proposé aux profils qui en ont le droit. Non : il disparaît partout ; les demandes déjà envoyées restent signables. Réglage commun aux plugins RP et Gestion.');
-      Dropdown::showYesNo('esign_enabled', self::remoteSwitch() ? 1 : 0, -1);
-      echo $close;
 
       $pre = $layout === 'grid' ? 'Signature à distance : ' : '';
       echo $open($pre . ($pre === '' ? 'Validité du lien (jours)' : 'validité du lien (jours)'),
@@ -739,18 +771,88 @@ class PluginRpProof extends CommonDBTM {
       return ($v >= 1 && $v <= 30) ? $v : self::REMIND_EVERY;
    }
 
-   /** L'interrupteur des réglages : la signature à distance est-elle activée ? (Oui tant qu'il n'a pas été mis sur Non.) */
+   /** Interrupteur du module, lu une fois par page. */
+   private static ?bool $switch = null;
+
+   /**
+    * Le module « Signature à distance » de ce plugin est-il allumé ? Chaque plugin de signature a le sien
+    * (« enabled_rp ») ; tant qu'il n'est pas écrit, l'ancien interrupteur commun fait foi. Oui par défaut.
+    */
    static function remoteSwitch(): bool {
-      return (string)self::cfg('enabled') !== '0';
+      if (self::$switch === null) {
+         $v = self::cfg('enabled_' . self::PLUGIN);
+         if ($v === null || $v === '') {
+            $v = self::cfg('enabled');
+         }
+         self::$switch = (string)$v !== '0' && self::hostModuleOn();
+      }
+      return self::$switch;
+   }
+
+   /**
+    * Le plugin hôte laisse-t-il tourner la signature à distance ? Gestion : son module « Bons de livraison » doit être
+    * allumé (on y fait signer des bons). RP : toujours.
+    */
+   private static function hostModuleOn(): bool {
+      return self::PLUGIN !== 'gestion' || !class_exists('PluginGestionHub') || PluginGestionHub::moduleOn('bl');
+   }
+
+   /**
+    * Allume ou coupe le module. Coupé : les demandes en attente sont annulées (le lien du client ne fonctionne
+    * plus). Renvoie le nombre de demandes annulées.
+    */
+   static function setRemoteSwitch(bool $on): int {
+      $was = self::remoteSwitch();
+      Config::setConfigurationValues(self::CFG, ['enabled_' . self::PLUGIN => $on ? 1 : 0]);
+      self::$switch = $on;
+      return ($was && !$on) ? self::cancelAllPending() : 0;
+   }
+
+   /** Demandes encore en attente du client, toutes entités (documents, sans les enveloppes des envois groupés). */
+   static function pendingTotal(): int {
+      if (!self::ready()) {
+         return 0;
+      }
+      $n = 0;
+      try {
+         global $DB;
+         foreach ($DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['status' => ['pending', 'opened', 'verified']]]) as $r) {
+            if ((string)($r['kind'] ?? '') !== self::GROUP_KIND) {
+               $n++;
+            }
+         }
+      } catch (\Throwable $e) {
+         self::log('pendingTotal : ' . $e->getMessage());
+      }
+      return $n;
+   }
+
+   /** Annule toutes les demandes en attente de ce plugin (module coupé). Renvoie leur nombre. */
+   static function cancelAllPending(): int {
+      if (!self::ready()) {
+         return 0;
+      }
+      $n = self::pendingTotal();
+      try {
+         global $DB;
+         $rows = iterator_to_array($DB->request(['SELECT' => ['id'], 'FROM' => self::T_REQUEST,
+            'WHERE' => ['status' => ['pending', 'opened', 'verified']], 'ORDER' => 'id']), false);
+         foreach ($rows as $r) {
+            self::cancelRequest((int)$r['id']);
+         }
+         if ($n > 0) {
+            self::log("Module coupé : $n demande(s) en attente annulée(s).");
+         }
+      } catch (\Throwable $e) {
+         self::log('cancelAllPending : ' . $e->getMessage());
+      }
+      return $n;
    }
 
    /** Enregistre les réglages postés par la page de configuration du plugin. */
    static function saveConfig(array $post): void {
       try {
          $set = [];
-         if (isset($post['esign_enabled'])) {
-            $set['enabled'] = (int)$post['esign_enabled'] === 1 ? 1 : 0;
-         }
          foreach (['link_days' => [1, 90], 'remind_count' => [0, 10], 'remind_every' => [1, 30]] as $name => [$min, $max]) {
             if (isset($post['esign_' . $name]) && is_numeric($post['esign_' . $name])) {
                $set[$name] = max($min, min($max, (int)$post['esign_' . $name]));
@@ -3315,7 +3417,7 @@ class PluginRpProof extends CommonDBTM {
 
    static function cronEsign($task = null) {
       global $DB;
-      if (!self::ready()) {
+      if (!self::ready() || !self::remoteSwitch()) {
          return 0;
       }
       $done = 0;
@@ -3583,7 +3685,7 @@ class PluginRpProof extends CommonDBTM {
     */
    static function showPendingForTicket(int $tickets_id): void {
       global $DB;
-      if ($tickets_id <= 0 || !self::ready()) {
+      if ($tickets_id <= 0 || !self::ready() || !self::remoteSwitch()) {
          return;
       }
       $reqs = iterator_to_array($DB->request([

@@ -80,7 +80,7 @@ class PluginRpTicketActions {
       global $DB;
 
       if ($ticket_id <= 0
-          || !Plugin::isPluginActive('gestion')
+          || !pluginRpGestionUsable()
           || !$DB->tableExists('glpi_plugin_gestion_surveys')) {
          return null;
       }
@@ -117,7 +117,7 @@ class PluginRpTicketActions {
       global $DB;
 
       if ($ticket_id <= 0
-          || !Plugin::isPluginActive('gestion')
+          || !pluginRpGestionUsable()
           || !$DB->tableExists('glpi_plugin_gestion_surveys')) {
          return 0;
       }
@@ -145,7 +145,7 @@ class PluginRpTicketActions {
     *     rendre, et proposer la bascule mènerait à un message d'erreur.
     */
    static function getSignableBl(int $ticket_id): ?array {
-      if (!Plugin::isPluginActive('gestion')
+      if (!pluginRpGestionUsable()
           || !class_exists('PluginGestionCri')
           || !method_exists('PluginGestionCri', 'renderCombinedModeRadio')
           || !Session::haveRight('plugin_gestion_survey', READ)
@@ -178,7 +178,7 @@ class PluginRpTicketActions {
       $nb_tasks = self::countTasks($ticket_id);
 
       // ---- Plugin Gestion : BL associé --------------------------------------
-      $gestion_active = Plugin::isPluginActive('gestion') && class_exists('PluginGestionCri');
+      $gestion_active = pluginRpGestionUsable() && class_exists('PluginGestionCri');
       $gestion_webdir = $gestion_active
          ? (defined('PLUGIN_GESTION_WEBDIR') ? PLUGIN_GESTION_WEBDIR : Plugin::getWebDir('gestion'))
          : '';

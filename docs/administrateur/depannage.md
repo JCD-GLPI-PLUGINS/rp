@@ -84,10 +84,13 @@ Après la refonte du plugin, les anciennes signatures de technicien ne sont plus
 
 ## « Rapports à générer » n'apparaît pas
 
-1. Le profil a-t-il *Liste des rapports (tableau) → Lecture* ? L'ancien droit de Statistiques n'est pas recopié.
-2. Carte **Modules** de la configuration : *Rapports à générer* est-il sur *Oui* ?
+1. Le profil a-t-il *Rapports à générer → Lecture* ? (depuis la 3.3.6 ; l'ancien droit de Statistiques n'a pas été
+   recopié).
+2. Carte **Activation des modules** de la configuration : *Rapports à générer* est-il allumé ?
 3. Le droit vient d'être donné : changez de profil ou reconnectez-vous.
-4. Seul le sous-onglet **Rapports hotline** manque : le plugin **Crédit** n'est pas actif.
+4. Les listes s'ouvrent mais **Générer** manque : la liste dit en haut quelle case manque (*Rapports à générer →
+   Créer*, ou *Créer* sur le type de rapport).
+5. Seul le sous-onglet **Rapports hotline** manque : le plugin **Crédit** n'est pas actif.
 
 Voir [Accueil et modules](modules.md).
 

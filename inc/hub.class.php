@@ -4,9 +4,11 @@
  * attend, puis une carte par module avec ses pages. Chaque page d'un module porte une barre « Accueil » suivie des
  * pages de ce module.
  *
- * Un module s'affiche s'il est allumé dans la configuration ET si le profil a le droit d'au moins une de ses pages :
- * sans droit, ni carte, ni entrée dans le menu, ni bouton. Les droits sont ceux qui existaient déjà (aucun droit
- * nouveau). L'entrée du menu GLPI (fil d'Ariane, boutons du haut) est construite ici, à partir des mêmes modules.
+ * Trois modules, chacun allumé ou coupé dans les réglages (carte « Activation des modules », comme Print Gestion) :
+ * « Rapports » (Tous les rapports), « Rapports à générer », « Signature à distance ». Un module coupé disparaît
+ * partout : carte, menu, pages (refusées même par leur adresse), boutons, tâches ; ses lignes de droits sont grisées
+ * dans les profils. Un module allumé s'affiche si le profil a le droit d'au moins une de ses pages. L'entrée du menu
+ * GLPI (fil d'Ariane, boutons du haut) est construite ici, à partir des mêmes modules.
  */
 
 if (!defined('GLPI_ROOT')) {
@@ -23,7 +25,56 @@ class PluginRpHub {
    const HUB_PATH = '/front/index.php';
 
    /** Révision de l'entrée du menu : à monter quand ses options changent, les menus gardés en session sont refaits. */
-   const MENU_REV = '2';
+   const MENU_REV = '3';
+
+   /** Interrupteur du module « Rapports » (glpi_configs, contexte « plugin:rp ») ; allumé par défaut. */
+   const CFG_REPORTS = 'module_reports';
+
+   /** Les trois modules, dans l'ordre de l'accueil et des réglages. */
+   const MODULES = ['reports', 'togenerate', 'remote'];
+
+   /** Libellé d'un module (réglages, onglet du profil). */
+   static function moduleLabel(string $key): string {
+      switch ($key) {
+         case 'reports':
+            return __('Rapports', 'rp');
+         case 'togenerate':
+            return __('Rapports à générer', 'rp');
+         case 'remote':
+            return __('Signature à distance', 'rp');
+      }
+      return $key;
+   }
+
+   /** Le module est-il allumé dans les réglages ? Un module inconnu est coupé. */
+   static function moduleOn(string $key): bool {
+      switch ($key) {
+         case 'reports':
+            static $reports = null;
+            if ($reports === null) {
+               try {
+                  $reports = (string)(Config::getConfigurationValues('plugin:rp', [self::CFG_REPORTS])[self::CFG_REPORTS] ?? '1') !== '0';
+               } catch (\Throwable $e) {
+                  $reports = true;
+               }
+            }
+            return $reports;
+         case 'togenerate':
+            return class_exists('PluginRpTogenerate') && PluginRpTogenerate::moduleOn();
+         case 'remote':
+            return class_exists('PluginRpProof') && PluginRpProof::ready() && PluginRpProof::remoteSwitch();
+      }
+      return false;
+   }
+
+   /** Page d'un module coupé : refusée, quels que soient les droits du profil. */
+   static function checkModule(string $key): void {
+      if (!self::moduleOn($key)) {
+         throw new \Glpi\Exception\Http\AccessDeniedHttpException(
+            sprintf(__('Le module « %s » est coupé dans les réglages du plugin.', 'rp'), self::moduleLabel($key))
+         );
+      }
+   }
 
    // ------------------------------------------------------------------
    // Modules
@@ -47,7 +98,7 @@ class PluginRpHub {
             'label'   => __('Tous les rapports', 'rp'),
             'icon'    => 'ti ti-list',
             'path'    => '/front/cridetail.php',
-            'allowed' => Session::haveRight('plugin_rp_liste', READ),
+            'allowed' => self::moduleOn('reports') && Session::haveRight('plugin_rp_liste', READ),
          ]],
       ];
       $togen = [];
@@ -291,29 +342,78 @@ class PluginRpHub {
    }
 
    // ------------------------------------------------------------------
-   // Configuration : interrupteur du module « Rapports à générer »
+   // Configuration : carte « Activation des modules »
    // ------------------------------------------------------------------
 
-   /** Lignes de la carte « Modules » de la configuration du plugin (la signature à distance a sa propre carte). */
-   static function showConfig(): void {
-      if (!class_exists('PluginRpTogenerate')) {
-         return;
+   /** Ce qui disparaît quand le module est coupé (bulle d'aide des réglages). */
+   private static function moduleHelp(string $key): string {
+      switch ($key) {
+         case 'reports':
+            return __("Tableau « Tous les rapports » : les rapports produits, leur renvoi par mail, leur suppression et la supervision des rapports en attente. Coupé : le tableau, son entrée de menu et sa carte d'accueil disparaissent ; les rapports se produisent toujours depuis le ticket.", 'rp');
+         case 'togenerate':
+            return __("Listes « Rapports hotline » et « Rapports d'intervention » à générer, avec la génération en masse. Coupé : les listes, leur entrée de menu et leurs cartes d'accueil disparaissent.", 'rp');
+         case 'remote':
+            return __("Signature d'un rapport seul par le client, à distance, par mail. Coupé : le bouton « Faire signer à distance », la liste des demandes, sa carte, l'envoi groupé et les relances disparaissent ; les demandes en attente sont annulées (le lien du client ne fonctionne plus).", 'rp');
       }
-      $help = "Oui : les listes « Rapports hotline » et « Rapports d'intervention » à générer sont proposées sur l'accueil, "
-         . "aux profils qui lisent la liste des rapports. Non : elles disparaissent de l'accueil et du menu.";
-      echo "<tr class='tab_bg_1'><td>" . htmlescape(__('Rapports à générer', 'rp'))
-         . " <i class='fa-solid fa-circle-info text-secondary ms-1' data-bs-toggle='tooltip' data-bs-placement='top' title=\"" . htmlescape($help) . "\"></i></td><td>";
-      Dropdown::showYesNo('rp_module_togenerate', PluginRpTogenerate::moduleOn() ? 1 : 0, -1);
-      echo '</td></tr>';
+      return '';
    }
 
-   /** Enregistre l'interrupteur posté par la page de configuration ; le menu de la session est refait. */
-   static function saveConfig(array $post): void {
-      if (!isset($post['rp_module_togenerate']) || !class_exists('PluginRpTogenerate')) {
-         return;
+   /** Carte « Activation des modules » de la configuration du plugin : un interrupteur par module. */
+   static function showConfig(): void {
+      $pending = (self::moduleOn('remote') && class_exists('PluginRpProof')) ? PluginRpProof::pendingTotal() : 0;
+      echo "<div class='card mb-3 rp-config-card'>"
+         . "<div class='card-header rp-config-card-header bg-blue-lt'><h3 class='card-title text-blue mb-0'>"
+         . htmlescape(__('Activation des modules', 'rp')) . '</h3></div>'
+         . "<div class='card-body'><p class='text-muted mb-3'>"
+         . htmlescape(__("Allumez seulement ce que vous utilisez. Un module coupé disparaît partout (menu, accueil, pages, boutons, tâches) et ses lignes de droits sont grisées dans les profils ; ses données restent.", 'rp'))
+         . "</p><div class='row g-3'>";
+      foreach (self::MODULES as $key) {
+         $id    = 'rp_module_' . $key;
+         $on    = self::moduleOn($key);
+         $extra = $key === 'remote' ? " data-pending='" . (int)$pending . "' data-was-on='" . ($on ? 1 : 0) . "'" : '';
+         echo "<div class='col-md-4'><div class='form-check form-switch'>"
+            . "<input type='hidden' name='" . $id . "' value='0'>"
+            . "<input type='checkbox' class='form-check-input' id='" . $id . "' name='" . $id . "' value='1'" . ($on ? ' checked' : '') . $extra . '>'
+            . "<label class='form-check-label' for='" . $id . "'>" . htmlescape(self::moduleLabel($key))
+            . " <i class='fa-solid fa-circle-info text-secondary ms-1' data-bs-toggle='tooltip' data-bs-placement='top' title=\"" . htmlescape(self::moduleHelp($key)) . "\"></i>"
+            . '</label></div></div>';
       }
+      echo '</div></div></div>';
+      // Couper la signature à distance annule les demandes en attente : confirmation, avec leur nombre.
+      $question = __("%d demande(s) de signature à distance attendent la réponse du client. Couper le module les annule : le lien envoyé au client ne fonctionnera plus. Continuer ?", 'rp');
+      echo "<script>
+(function () {
+   var box = document.getElementById('rp_module_remote');
+   if (!box || !box.form) { return; }
+   box.form.addEventListener('submit', function (e) {
+      var pending = parseInt(box.getAttribute('data-pending') || '0', 10);
+      if (box.getAttribute('data-was-on') === '1' && !box.checked && pending > 0
+          && !window.confirm(" . json_encode($question) . ".replace('%d', pending))) {
+         e.preventDefault();
+         box.checked = true;
+      }
+   });
+})();
+</script>";
+   }
+
+   /** Enregistre les interrupteurs postés par la page de configuration ; le menu de la session est refait. */
+   static function saveConfig(array $post): void {
       try {
-         Config::setConfigurationValues('plugin:rp', [PluginRpTogenerate::CFG_MODULE => (int)$post['rp_module_togenerate'] === 1 ? 1 : 0]);
+         if (isset($post['rp_module_reports'])) {
+            Config::setConfigurationValues('plugin:rp', [self::CFG_REPORTS => (int)$post['rp_module_reports'] === 1 ? 1 : 0]);
+         }
+         if (isset($post['rp_module_togenerate']) && class_exists('PluginRpTogenerate')) {
+            Config::setConfigurationValues('plugin:rp', [PluginRpTogenerate::CFG_MODULE => (int)$post['rp_module_togenerate'] === 1 ? 1 : 0]);
+         }
+         if (isset($post['rp_module_remote']) && class_exists('PluginRpProof') && PluginRpProof::ready()) {
+            $cancelled = PluginRpProof::setRemoteSwitch((int)$post['rp_module_remote'] === 1);
+            if ($cancelled > 0) {
+               Session::addMessageAfterRedirect(htmlescape(sprintf(
+                  __('Signature à distance coupée : %d demande(s) en attente annulée(s).', 'rp'), $cancelled
+               )), false, INFO);
+            }
+         }
          unset($_SESSION['glpimenu']);
       } catch (\Throwable $e) {
          Toolbox::logInFile('plugin-rp', 'Configuration (modules) : ' . $e->getMessage() . "\n");
