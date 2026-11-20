@@ -6,7 +6,7 @@ nav_order: 2.5
 
 # Accueil et modules
 
-**Où :** **Gestion → Rapports d'intervention**. Depuis la version 3.4.3 (GLPI 12) et 3.3.5 (GLPI 11), ce menu ouvre
+**Où :** **Gestion → Rapports d'intervention**. Depuis la version 3.3.5 (GLPI 11 et GLPI 12), ce menu ouvre
 un accueil : les compteurs de ce qui attend, puis une carte par module. Cette page dit comment le mettre en place.
 
 ![L'accueil : les compteurs, puis une carte par module](../images/accueil_modules.png)
@@ -15,7 +15,7 @@ un accueil : les compteurs de ce qui attend, puis une carte par module. Cette pa
 
 | Avant | Maintenant |
 |---|---|
-| Liste *Rapports hotline à générer* dans le plugin **Statistiques** | **Déplacée dans RP** : sous-onglet **Rapports hotline** du module **Rapports à générer**. Statistiques ne la contient plus (depuis sa version 1.1.0 pour GLPI 12, 1.0.0 pour GLPI 11). |
+| Liste *Rapports hotline à générer* dans le plugin **Statistiques** | **Déplacée dans RP** : sous-onglet **Rapports hotline** du module **Rapports à générer**. Statistiques ne la contient plus (depuis sa version 1.0.0). |
 | Rien pour les rapports d'intervention | **Nouveau** : sous-onglet **Rapports d'intervention**. Les tickets résolus ou clos, avec au moins une tâche, sans rapport et sans crédit consommé. |
 | Liens texte en haut de la liste des rapports | Une carte par module sur l'accueil ; une barre **Accueil** en haut de chaque page. |
 

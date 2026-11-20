@@ -54,5 +54,5 @@ export massif, génération et signature à distance en masse, envoi groupé, ac
    montée depuis la version précédente (et depuis une version plus ancienne) doivent donner la même base (tables,
    colonnes, index, vues, droits, réglages, chartes), et rejouer l'installation (`plugin:install --force`) ne doit
    plus rien changer. Le `CREATE TABLE` d'une installation neuve suit les types que la migration pose.
-3. Pousser sur la branche, attendre la CI verte, puis créer la release (`rp-GLPI_11-x.y.z` ou `rp-GLPI_12-x.y.z`) avec
+3. Pousser sur la branche, attendre la CI verte, puis créer la release (`rp-x.y.z_glpi11` et `rp-x.y.z_glpi12`, même numéro sur les deux branches) avec
    l'archive du dossier `rp`.

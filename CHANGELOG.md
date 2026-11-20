@@ -2,6 +2,10 @@
 
 ## 3.3.5 — 2026-11-18
 
+### Republication du 20/11/2026 (même numéro de version)
+
+La version pour GLPI 12 porte désormais le même numéro que celle pour GLPI 11 : **3.3.5** (elle s'appelait 3.4.3). Seule l'étiquette dit la série : `rp-3.3.5_glpi11` et `rp-3.3.5_glpi12`. Aucun changement de base.
+
 **Mise à jour de la base** : une colonne (envoi groupé) et deux vues SQL. Après la copie des fichiers, cliquer
 « Mettre à jour » puis « Activer » dans *Configuration › Plugins*, puis réactiver RP Auto si GLPI l'a désactivé.
 
