@@ -20,6 +20,8 @@
   fenêtre dit quand Sage ne répond pas.
 - Fenêtre d'un rapport : **Afficher les images des tâches** (et **des suivis**) ne compte plus que les images de la tâche
   ou du suivi ; un document rattaché à un autre objet portant le même numéro faisait apparaître la case.
+- **API** : sur GLPI 12, `ticket_generate` et `ticket_sign` s'arrêtaient sur une erreur ; corrigé. `ticket_generate`
+  répond `generate_not_persisted` quand la génération est refusée, au lieu d'un « ok » avec l'ancien rapport.
 
 ## 3.3.6 — 2026-11-20
 

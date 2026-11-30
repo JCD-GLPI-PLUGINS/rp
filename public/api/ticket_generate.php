@@ -302,7 +302,18 @@ function rp_generate_resolve_charte(mixed $requested, int $entities_id): ?array
    return PluginRpCharte::resolve($requested, $entities_id);
 }
 
-function rp_generate_call_cripdf(array $payload, string $rootdoc, array $cfg): array
+/** Dernier document de ce type sur le ticket : lu avant et apres la generation, pour savoir si elle a eu lieu. */
+function rp_generate_last_row(DBmysql $DB, int $ticket_id, int $type_id): array
+{
+   $res = $DB->doQuery("SELECT id, id_documents, date
+                        FROM `glpi_plugin_rp_cridetails`
+                        WHERE id_ticket = $ticket_id AND type = $type_id
+                        ORDER BY date DESC, id DESC
+                        LIMIT 1");
+   return ($res && $DB->numrows($res) === 1) ? $DB->fetchassoc($res) : [];
+}
+
+function rp_generate_call_cripdf(array $payload, string $rootdoc, array|ArrayAccess $cfg): array
 {
    $url_base = trim((string)($cfg['url_base'] ?? ''));
    if ($url_base === '') {
@@ -652,6 +663,7 @@ if (session_status() === PHP_SESSION_ACTIVE) {
    session_write_close();
 }
 
+$before = rp_generate_last_row($DB, $ticket_id, (int)$doc_type['type_id']);
 $call = rp_generate_call_cripdf($payload, $rootdoc, $CFG_GLPI);
 if (empty($call['ok'])) {
    rp_generate_end(500, [
@@ -666,6 +678,16 @@ if (empty($call['ok'])) {
 $type_id = (int)$doc_type['type_id'];
 $user_id = (int)($auth['user_id'] ?? 0);
 $detail = null;
+
+// Appel interne refuse (session, droit, module coupe) et rien de neuf en base : l'ancien document n'est pas une reussite.
+if ((int)($call['http_code'] ?? 200) >= 400 && rp_generate_last_row($DB, $ticket_id, $type_id) === $before) {
+   rp_generate_end(500, [
+      'ok'            => false,
+      'error'         => 'generate_not_persisted',
+      'generate_http' => (int)$call['http_code'],
+      'message'       => 'La generation ne semble pas avoir ete enregistree en base.',
+   ]);
+}
 
 $res = $DB->doQuery("SELECT *
                      FROM `glpi_plugin_rp_cridetails`
