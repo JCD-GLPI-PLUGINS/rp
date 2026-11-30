@@ -424,8 +424,12 @@
    }
 
    // ---- Recherche / résolution ---------------------------------------------
+   // Numéro de la recherche en cours : une réponse lente (SAGE) n'écrase pas celle d'une frappe plus récente.
+   var searchSeq = 0;
+
    function search(value) {
       var q = (value || '').trim();
+      var mine = ++searchSeq;
       if (q.length < 2) {
          els.results.innerHTML = '';
          message('');
@@ -450,6 +454,9 @@
       })
       .then(function (r) { return r.json(); })
       .then(function (data) {
+         if (mine !== searchSeq) {
+            return;
+         }
          if (data && data.redirect) {
             window.location.href = data.redirect;
             return;
@@ -460,9 +467,12 @@
             return;
          }
          message('');
-         renderResults(els.results, data.results || []);
+         renderResults(els.results, data.results || [], data.notice || '');
       })
       .catch(function () {
+         if (mine !== searchSeq) {
+            return;
+         }
          els.results.innerHTML = '';
          message('Erreur de communication avec GLPI.');
       });
@@ -475,10 +485,10 @@
     * forme, et une ligne de résultat doit se présenter pareil quel que soit le
     * chemin qui l'a trouvée.
     */
-   function renderResults(container, items) {
+   function renderResults(container, items, notice) {
       container.innerHTML = '';
       if (!items.length) {
-         container.innerHTML = '<div class="list-group-item text-muted">Aucun résultat.</div>';
+         container.innerHTML = '<div class="list-group-item text-muted">' + esc(notice || 'Aucun résultat.') + '</div>';
          return;
       }
       items.forEach(function (item) {
@@ -495,6 +505,8 @@
                tone = 'bg-warning text-dark';
             } else if (item.badge.style === 'muted') {
                tone = 'bg-secondary';
+            } else if (item.badge.style === 'sage') {
+               tone = 'bg-primary';
             }
             badge = '<span class="badge ms-2 ' + tone + '">' + esc(item.badge.label) + '</span>';
          }
@@ -654,7 +666,7 @@
          } catch (e) {
             return;
          }
-         if (!action.modal || !signHandlerAvailable(action.handler)) {
+         if ((!action.modal && !action.create) || !signHandlerAvailable(action.handler)) {
             return;
          }
 
@@ -666,12 +678,49 @@
             }
          };
 
-         if (modal && els.modalEl) {
-            els.modalEl.addEventListener('hidden.bs.modal', open, { once: true });
-            modal.hide();
-         } else {
-            open();
+         var start = function () {
+            if (modal && els.modalEl) {
+               els.modalEl.addEventListener('hidden.bs.modal', open, { once: true });
+               modal.hide();
+            } else {
+               open();
+            }
+         };
+
+         if (!action.create) {
+            start();
+            return;
          }
+
+         // BL trouvé dans SAGE : enregistré dans GLPI d'abord (comme « Signature BL »), puis signé.
+         var body = new URLSearchParams();
+         Object.keys(action.create).forEach(function (key) {
+            body.append(key, String(action.create[key]));
+         });
+         button.disabled = true;
+         message('');
+         fetch(String((action.params || {}).root_doc || '') + '/ajax/quick_add_survey_form.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+               'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+               'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: body.toString()
+         })
+         .then(function (r) { return r.json(); })
+         .then(function (data) {
+            if (!data || !data.ok || !data.id) {
+               throw new Error((data && data.error) || 'Enregistrement du BL impossible.');
+            }
+            action.modal = data.id;
+            action.params.job = parseInt(data.tickets_id || '0', 10) || 0;
+            start();
+         })
+         .catch(function (error) {
+            button.disabled = false;
+            message(error.message || 'Erreur de communication avec GLPI.');
+         });
       });
    }
 

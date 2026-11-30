@@ -324,9 +324,14 @@ if (preg_match('/\bB[LC]\s?0*(\d{3,8})\b/i', $q, $m)) {
    }
 }
 
+// Numéro saisi sans « BL » : c'est peut-être un bon.
+$bl_digits = preg_match('/^0*(\d{5,8})$/', $q, $m) ? 'BL' . $m[1] : '';
+$bl_exact  = false; // ce numéro exact est déjà dans GLPI : inutile d'interroger SAGE
+$notice    = '';
+
 if ($bl_number !== '' && $can_read_bl) {
    $rows = $DB->request([
-      'SELECT' => ['id', 'bl', 'signed', 'tickets_id'],
+      'SELECT' => ['id', 'bl', 'bl_number', 'signed', 'tickets_id'],
       'FROM'   => 'glpi_plugin_gestion_surveys',
       'WHERE'  => [
          'OR' => [
@@ -338,6 +343,7 @@ if ($bl_number !== '' && $can_read_bl) {
       'LIMIT'  => 10,
    ]);
    foreach ($rows as $row) {
+      $bl_exact  = $bl_exact || strcasecmp((string)$row['bl_number'], $bl_number) === 0;
       $results[] = rp_scan_bl_result($row, $gestion_webdir, $rootdoc);
    }
 }
@@ -355,6 +361,29 @@ if ($can_read_ticket && $ticket_id > 0) {
    $ticket = new Ticket();
    if ($ticket->getFromDB($ticket_id) && $ticket->canViewItem()) {
       $results[] = rp_scan_ticket_result($ticket, $gestion_webdir, $rootdoc, $can_read_bl);
+   }
+}
+
+// ---- 2 bis) BL saisi par son seul numéro, puis BL pas encore dans GLPI : SAGE, comme « Signature BL » ----
+if ($can_read_bl && $bl_digits !== '') {
+   foreach ($DB->request([
+      'SELECT' => ['id', 'bl', 'bl_number', 'signed', 'tickets_id'],
+      'FROM'   => 'glpi_plugin_gestion_surveys',
+      'WHERE'  => ['bl_number' => $bl_digits],
+      'ORDER'  => ['signed ASC', 'id DESC'],
+      'LIMIT'  => 10,
+   ]) as $row) {
+      $bl_exact  = true;
+      $results[] = rp_scan_bl_result($row, $gestion_webdir, $rootdoc);
+   }
+}
+$sage_number = $bl_number !== '' ? $bl_number : (count($results) === 0 ? $bl_digits : '');
+if ($can_read_bl && $sage_number !== '' && !$bl_exact && method_exists('PluginGestionScanSearch', 'sageResult')) {
+   $in_sage = PluginGestionScanSearch::existsInSage($sage_number);
+   if ($in_sage) {
+      $results[] = PluginGestionScanSearch::sageResult($sage_number, $gestion_webdir, 'rp-scan-sign');
+   } else {
+      $notice = PluginGestionScanSearch::sageNotice($in_sage);
    }
 }
 
@@ -378,4 +407,4 @@ if ($can_read_ticket && count($results) === 0 && mb_strlen($q) >= 3) {
    }
 }
 
-rp_scan_end(['ok' => true, 'results' => $results]);
+rp_scan_end(['ok' => true, 'results' => $results, 'notice' => $notice]);
