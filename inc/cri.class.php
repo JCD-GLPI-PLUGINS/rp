@@ -202,15 +202,22 @@ class PluginRpCri extends CommonDBTM {
 
       $docItemByItemId = [];
       $docPathById = [];
-      $getFirstDocumentIdForItem = static function (int $itemId) use ($DB, &$docItemByItemId): int {
+      // Par type ET numéro : un numéro de tâche est aussi celui d'un ticket, d'un bon, d'un rapport…
+      $getFirstDocumentIdForItem = static function (int $itemId, string $itemtype) use ($DB, &$docItemByItemId): int {
          if ($itemId <= 0) {
             return 0;
          }
-         if (!array_key_exists($itemId, $docItemByItemId)) {
-            $row = $DB->doQuery("SELECT documents_id FROM glpi_documents_items WHERE items_id = $itemId LIMIT 1")->fetch_object();
-            $docItemByItemId[$itemId] = (int)($row->documents_id ?? 0);
+         $key = $itemtype . ':' . $itemId;
+         if (!array_key_exists($key, $docItemByItemId)) {
+            $row = $DB->request([
+               'SELECT' => ['documents_id'],
+               'FROM'   => 'glpi_documents_items',
+               'WHERE'  => ['itemtype' => $itemtype, 'items_id' => $itemId],
+               'LIMIT'  => 1,
+            ])->current();
+            $docItemByItemId[$key] = (int)($row['documents_id'] ?? 0);
          }
-         return (int)$docItemByItemId[$itemId];
+         return (int)$docItemByItemId[$key];
       };
       $getDocumentPath = static function (int $documentId) use ($DB, &$docPathById): string {
          if ($documentId <= 0) {
@@ -766,7 +773,7 @@ class PluginRpCri extends CommonDBTM {
                
                // Gestion des images et calcul du temps
                $IdImg = (int)$data['id'];
-               $docId = $getFirstDocumentIdForItem($IdImg);
+               $docId = $getFirstDocumentIdForItem($IdImg, 'TicketTask');
                $docPath = $getDocumentPath($docId);
                if ($docId > 0 && $docPath !== ''){
                   $img_sum_task ++;
@@ -822,7 +829,7 @@ class PluginRpCri extends CommonDBTM {
                   
                   // Gestion des images
                   $IdImg = (int)$dataSuivi['id'];
-                  $docId = $getFirstDocumentIdForItem($IdImg);
+                  $docId = $getFirstDocumentIdForItem($IdImg, 'ITILFollowup');
                   $docPath = $getDocumentPath($docId);
                   if ($docId > 0 && $docPath !== ''){
                      $img_sum_suivi ++;

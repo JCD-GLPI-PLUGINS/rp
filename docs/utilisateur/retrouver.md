@@ -64,7 +64,7 @@ L'onglet **Documents liés** rattache au rapport d'autres documents : photo, mes
 - pour dissocier : cochez la ligne, **Actions → Supprimer définitivement la relation**. Le document reste dans GLPI.
 
 Cela marche aussi dans l'autre sens : **Gestion → Documents**, la fiche d'un document, onglet **Éléments rattachés** →
-*Rapport*. Le lien apparaît aussitôt sur la fiche du rapport. Le PDF du rapport lui-même n'est pas un document lié : il a
+type *Rapports*. Le lien apparaît aussitôt sur la fiche du rapport. Le PDF du rapport lui-même n'est pas un document lié : il a
 déjà son bouton, et sa fiche dans **Gestion → Documents** dit à quel rapport il appartient.
 
 **Les documents liés ne partent pas dans les mails au client** : seul le PDF du rapport est joint.
