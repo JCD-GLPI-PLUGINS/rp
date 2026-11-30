@@ -62,6 +62,8 @@ L'onglet **Documents liés** rattache au rapport d'autres documents : photo, mes
 - **Ajouter un document** : déposez un fichier, puis **Ajouter un nouveau fichier** ;
 - **Associer un document existant** : choisissez un document déjà dans GLPI, puis **Associer** ;
 - pour dissocier : cochez la ligne, **Actions → Supprimer définitivement la relation**. Le document reste dans GLPI.
+- pour plusieurs rapports à la fois : cochez-les dans la liste, **Actions → Ajouter un document** ou **Supprimer un
+  document** (le lien seulement, le document reste dans GLPI).
 
 Cela marche aussi dans l'autre sens : **Gestion → Documents**, la fiche d'un document, onglet **Éléments rattachés** →
 type *Rapports*. Le lien apparaît aussitôt sur la fiche du rapport. Le PDF du rapport lui-même n'est pas un document lié : il a

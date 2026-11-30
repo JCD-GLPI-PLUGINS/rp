@@ -112,7 +112,7 @@ function rp_sign_forward_headers(array $headers_norm): array
    return $forward;
 }
 
-function rp_sign_base_url(string $rootdoc, array $cfg): string
+function rp_sign_base_url(string $rootdoc, array|ArrayAccess $cfg): string
 {
    $url_base = trim((string)($cfg['url_base'] ?? ''));
    if ($url_base !== '') {
@@ -131,6 +131,8 @@ function rp_sign_http_call(string $method, string $url, array $headers, array $p
          'status'  => 0,
          'error'   => 'curl_unavailable',
          'message' => 'Extension cURL indisponible',
+         'json'    => null,
+         'raw'     => '',
       ];
    }
 
@@ -170,6 +172,8 @@ function rp_sign_http_call(string $method, string $url, array $headers, array $p
          'status'  => 0,
          'error'   => 'http_call_failed',
          'message' => $error,
+         'json'    => null,
+         'raw'     => $error,
       ];
    }
 

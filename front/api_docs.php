@@ -206,7 +206,7 @@ curl -X POST "<?php echo htmlspecialchars($rootdoc . '/plugins/rp/api/ticket_gen
   }'</code></pre>
     <div class="doc-note">
       <strong><?php echo __('Erreurs fréquentes', 'rp'); ?></strong> :
-      <code>missing_ticket_id</code>, <code>invalid_document_type</code>, <code>ticket_not_found</code>.
+      <code>missing_ticket_id</code>, <code>invalid_document_type</code>, <code>ticket_not_found</code>, <code>generate_not_persisted</code>.
     </div>
   </div>
 
