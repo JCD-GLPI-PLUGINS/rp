@@ -18,6 +18,8 @@
 - **Accueil, Scanner / Rechercher** (avec Gestion 1.8.8) : un bon pas encore dans GLPI est cherché dans Sage, comme dans
   *Signature BL* ; **Signer le BL** l'enregistre et ouvre la signature. Le numéro seul (*210944*) est reconnu, et la
   fenêtre dit quand Sage ne répond pas.
+- Fenêtre d'un rapport : **Afficher les images des tâches** (et **des suivis**) ne compte plus que les images de la tâche
+  ou du suivi ; un document rattaché à un autre objet portant le même numéro faisait apparaître la case.
 
 ## 3.3.6 — 2026-11-20
 
