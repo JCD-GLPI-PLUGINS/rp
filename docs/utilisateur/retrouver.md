@@ -43,6 +43,8 @@ nom du document, type, ticket, date, technicien, signataire.
 - **Renvoyer par mail** renvoie le PDF à l'adresse de votre choix (les adresses du client sont proposées), avec le
   même message qu'à la génération ; le champ **Copie (CC)** reçoit d'autres adresses, séparées par des virgules.
   Il faut le droit de modifier la liste des rapports ;
+- **Document lié**, présent seulement s'il y en a, ouvre le document lié (ou l'onglet, quand il y en a plusieurs) ;
+- l'onglet **Documents liés** (voir plus bas) ;
 - l'onglet **Historique** garde la trace des signatures et des renvois ;
 - l'onglet **Preuve** montre la preuve de signature (voir [Les preuves de signature](preuves.md)).
 
@@ -50,6 +52,25 @@ La fiche se lit, rien ne s'y modifie. Pour corriger une ligne, cochez-la dans la
 (droit de modifier la liste des rapports) : nom du signataire, adresse e-mail, **Envoyé par email** (Oui / Non),
 date, type de rapport ou entité. Chaque changement est inscrit dans l'onglet **Historique** de la fiche ; le PDF
 signé et sa preuve ne changent pas.
+
+## Les documents liés
+
+L'onglet **Documents liés** rattache au rapport d'autres documents : photo, mesures, plan, accord du client…
+
+![L'onglet Documents liés d'un rapport](../images/fiche_documents.png)
+
+- **Ajouter un document** : déposez un fichier, puis **Ajouter un nouveau fichier** ;
+- **Associer un document existant** : choisissez un document déjà dans GLPI, puis **Associer** ;
+- pour dissocier : cochez la ligne, **Actions → Supprimer définitivement la relation**. Le document reste dans GLPI.
+
+Cela marche aussi dans l'autre sens : **Gestion → Documents**, la fiche d'un document, onglet **Éléments rattachés** →
+*Rapport*. Le lien apparaît aussitôt sur la fiche du rapport. Le PDF du rapport lui-même n'est pas un document lié : il a
+déjà son bouton, et sa fiche dans **Gestion → Documents** dit à quel rapport il appartient.
+
+**Les documents liés ne partent pas dans les mails au client** : seul le PDF du rapport est joint.
+
+Voir les documents liés demande *Liste des rapports → Lecture* et le droit **Documents** de GLPI en lecture ; en ajouter
+ou en dissocier, *Liste des rapports → Mettre à jour*. Supprimer un rapport ne supprime pas ses documents liés.
 
 ## Exporter les rapports de plusieurs tickets
 

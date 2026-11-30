@@ -61,9 +61,18 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
    function defineTabs($options = []) {
       $ong = [];
       $this->addDefaultFormTab($ong);
+      $this->addStandardTab(PluginRpLinkeddoc::class, $ong, $options);
       // Comme la fiche d'un bon de livraison : Historique, puis « Preuve » (ajouté par PluginRpProof).
       $this->addStandardTab(Log::class, $ong, $options);
       return $ong;
+   }
+
+   /** Documents liés : ajouter, associer ou dissocier demande le droit de modifier la liste des rapports. */
+   public function canAddItem(string $type): bool {
+      if ($type === Document::class) {
+         return Session::haveRight(self::$rightname, UPDATE) && $this->can((int)$this->getID(), READ);
+      }
+      return parent::canAddItem($type);
    }
 
    /**
@@ -80,6 +89,13 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
     * fichier le laisserait pointer dans le vide.
     */
    function cleanDBonPurge() {
+      // Liens vers des documents (documents liés, pièce jointe du mail) : ils partent avec le rapport, les documents liés
+      // restent.
+      (new Document_Item())->deleteByCriteria([
+         'itemtype' => [self::class, PluginRpMailDocument::class],
+         'items_id' => (int)$this->fields['id'],
+      ], true);
+
       $doc_id = (int)($this->fields['id_documents'] ?? 0);
       if ($doc_id <= 0) {
          return;
@@ -99,7 +115,8 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
        * autant que celui du rapport. Supprimer la ligne du rapport ne doit pas
        * emporter les bons avec elle — la ligne s'en va, le document reste.
        */
-      if (pluginRpDocumentSharedWithBl($doc_id)) {
+      // Et vis-à-vis des documents liés : le PDF de ce rapport, lié à une autre fiche, lui reste.
+      if (pluginRpDocumentSharedWithBl($doc_id) || PluginRpLinkeddoc::isLinkedElsewhere($doc_id, (int)$this->fields['id'])) {
          return;
       }
 
@@ -461,7 +478,11 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          if ($canedit && class_exists('PluginRpProof')) {
             echo "<button type='button' class='btn btn-outline-primary' data-bs-toggle='modal' data-bs-target='#rp-resend-mail-" . (int)$ID . "'>" . __('Renvoyer par mail', 'rp') . "</button>";
          }
+         echo PluginRpLinkeddoc::button($this);
          echo "</td><td></td></tr>";
+      } elseif (($rp_linked = PluginRpLinkeddoc::button($this)) !== '') {
+         // PDF du rapport supprimé : ses documents liés restent accessibles.
+         echo "<tr class='tab_bg_1'><td>" . PluginRpLinkeddoc::getTypeName(2) . "</td><td>" . $rp_linked . "</td><td></td></tr>";
       }
 
       // Plus rien à enregistrer sur cette fiche : pas de bouton « Sauvegarder ».
@@ -1694,9 +1715,9 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
    }
 
    /**
-    * Rattache le PDF d'un rapport à sa ligne de rapport (glpi_documents_items), pour que la file d'attente des
-    * notifications de GLPI le joigne au mail du client. Rattaché au rapport et non au ticket : le PDF n'apparaît
-    * pas dans les documents du ticket et n'est pas joint aux autres notifications du ticket.
+    * Rattache le PDF d'un rapport à la pièce jointe de son mail (PluginRpMailDocument, glpi_documents_items), pour que la
+    * file d'attente des notifications de GLPI le joigne au mail du client. Ni au ticket (il apparaîtrait dans ses
+    * documents et dans ses autres notifications), ni au rapport : la file joindrait aussi les documents liés au rapport.
     *
     * @return bool rattachement en place (déjà présent ou créé)
     */
@@ -1706,7 +1727,7 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
       }
       $criteria = [
          'documents_id' => $documents_id,
-         'itemtype'     => self::class,
+         'itemtype'     => PluginRpMailDocument::class,
          'items_id'     => $cridetails_id,
       ];
       // Jamais bloquant : toute erreur renvoie false, et le mail part alors en direct avec son PDF, comme avant.
@@ -1715,7 +1736,7 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          // mono-document partagé avec un BL) serait joint en plus. Ces rattachements ne sont créés que par ici.
          $previous = new Document_Item();
          $previous->deleteByCriteria([
-            'itemtype'     => self::class,
+            'itemtype'     => PluginRpMailDocument::class,
             'items_id'     => $cridetails_id,
             'NOT'          => ['documents_id' => $documents_id],
          ], true);

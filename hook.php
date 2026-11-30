@@ -243,6 +243,12 @@ function plugin_rp_install() {
       update_335_336();
    }
 
+   // update 3.3.7 : documents liés (colonne `name` calculée, pièce jointe des mails à part).
+   if ($DB->tableExists("glpi_plugin_rp_configs") && version_compare(PLUGIN_RP_VERSION, '3.3.6', '>')) {
+      include_once(PLUGIN_RP_DIR . "/install/update_336_337.php");
+      update_336_337();
+   }
+
    return true;
 }
 

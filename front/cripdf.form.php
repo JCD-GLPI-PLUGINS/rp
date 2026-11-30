@@ -2603,8 +2603,8 @@ if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {
 
     /*
      * La file de GLPI ne joint que des documents GLPI rattachés à l'objet du mail : le PDF (déjà un document GLPI)
-     * est rattaché à la ligne du rapport (pas au ticket : il n'apparaît pas dans ses documents et n'est pas joint à
-     * ses autres notifications). GLPI ne joint un document à un destinataire sans compte GLPI que si l'option
+     * est rattaché à la pièce jointe de ce mail (PluginRpMailDocument : ni au ticket, ni au rapport, dont les documents
+     * liés ne partent pas au client). GLPI ne joint un document à un destinataire sans compte GLPI que si l'option
      * « Ajouter les documents aux notifications envoyées aux utilisateurs anonymes » est active : sinon, ou si le
      * rattachement échoue, envoi direct comme avant — le client a toujours son PDF.
      */
@@ -2631,7 +2631,9 @@ if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {
             'html'             => $mailHtml,
             'to'               => [[$EMAIL, '']],
             'from'             => [$fromEmail, $fromName],
-            'attach_documents' => $attachPdf ? NotificationSetting::ATTACH_ALL_DOCUMENTS : NotificationSetting::ATTACH_NO_DOCUMENT,
+            'attach_documents' => $attachPdf ? NotificationSetting::ATTACH_FROM_TRIGGER_ONLY : NotificationSetting::ATTACH_NO_DOCUMENT,
+            'itemtype_trigger' => $attachPdf ? PluginRpMailDocument::class : null,
+            'items_id_trigger' => $attachPdf ? $cridetailId : 0,
             // File indisponible : l'envoi direct ci-dessous, qui sait joindre le PDF.
             'direct_fallback'  => false,
         ], true);
