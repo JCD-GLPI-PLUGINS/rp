@@ -1,5 +1,24 @@
 # Journal des changements
 
+## 3.3.7 — 2026-11-30
+
+**Mise à jour** : une colonne calculée (`name` des rapports). Après la copie des fichiers, cliquer « Mettre à jour » puis
+« Activer » dans *Configuration › Plugins*, puis réactiver RP Auto si GLPI l'a désactivé.
+
+- **Documents liés** : sur la fiche d'un rapport, un onglet pour ajouter un fichier ou associer un document de GLPI,
+  comme l'onglet *Documents* des autres fiches. Le lien se voit des deux côtés : GLPI → Documents → *Éléments rattachés*
+  propose les rapports, et un rapport choisi là apparaît sur sa fiche. Le PDF du rapport n'y est pas compté.
+- **Bouton « Document lié »** sur la fiche, à côté de *Renvoyer par mail*, seulement s'il y en a : il ouvre le document,
+  ou l'onglet quand il y en a plusieurs.
+- **Les documents liés ne partent jamais dans les mails au client** : le PDF joint au mail d'un rapport est rattaché à
+  part. Envoyer un rapport n'efface plus les documents rattachés à sa fiche. Les mails encore en file gardent leur PDF.
+- Fiche d'un document GLPI : quand c'est le PDF d'un rapport, *Éléments rattachés* le dit, avec le lien vers le rapport.
+- Ajouter, associer ou dissocier demande *Liste des rapports → Mettre à jour*, d'où qu'on le fasse. Un rapport supprimé
+  laisse ses documents liés en place ; un PDF lié à une autre fiche n'est plus supprimé avec le rapport.
+- **Accueil, Scanner / Rechercher** (avec Gestion 1.8.8) : un bon pas encore dans GLPI est cherché dans Sage, comme dans
+  *Signature BL* ; **Signer le BL** l'enregistre et ouvre la signature. Le numéro seul (*210944*) est reconnu, et la
+  fenêtre dit quand Sage ne répond pas.
+
 ## 3.3.6 — 2026-11-20
 
 **Mise à jour** : aucune colonne nouvelle ; des droits et des réglages. Après la copie des fichiers, cliquer

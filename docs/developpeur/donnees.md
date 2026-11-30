@@ -12,7 +12,7 @@ nav_order: 2
 |---|---|
 | `glpi_plugin_rp_configs` | La configuration, une seule ligne (`id = 1`) : options des PDF, signatures, titres, logo, gabarit de mail, groupe de livraison, secret du QR code (`qr_secret`). |
 | `glpi_plugin_rp_chartes` | Les chartes : nom, entité, logo (`logo_id`, document GLPI), couleurs, deux lignes de bas de page, rang, charte par défaut. Installation neuve : une seule *Charte par défaut* ; mise à jour d'une base d'avant la 3.3.0 : reprise des deux chartes réglées dans l'ancienne configuration (une charte restée à ses couleurs d'origine, sans entité, logo ni bas de page, n'est pas reprise). À chaque mise à jour, si aucune charte n'est marquée par défaut, la première (rang, puis numéro) le devient (`install/update_323_330.php`). |
-| `glpi_plugin_rp_cridetails` | Un document produit : ticket, document GLPI, `type` (0 fiche, 1 rapport d'intervention, 2 hotline, 3 atelier), signataire, mail, envoi, date, auteur, tâche liée (`id_task`), entité. |
+| `glpi_plugin_rp_cridetails` | Un document produit : ticket, document GLPI, `type` (0 fiche, 1 rapport d'intervention, 2 hotline, 3 atelier), signataire, mail, envoi, date, auteur, tâche liée (`id_task`), entité ; `name`, colonne calculée (ticket, type, signataire), lue par les listes natives de GLPI. |
 | `glpi_plugin_rp_dataclient` | Coordonnées du client corrigées dans une fenêtre, par ticket (société, adresse, ville, code postal, téléphone, mail, numéro de série). |
 | `glpi_plugin_rp_preparations` | Les données du rapport d'atelier, par ticket : matériel, marque, numéro de série, problème, travaux, technicien, date, document. |
 | `glpi_plugin_rp_signtech` | La signature enregistrée de chaque technicien (`seing`, image en data URL) et sa version. |
@@ -39,6 +39,10 @@ non signée, une demande en attente étant d'abord annulée). Les index de ces t
 utilisation sur une installation déjà en service (`PluginRpProof::ensureIndexes()`).
 
 Ces trois tables restent dans la base à la désinstallation du plugin : les preuves ne sont pas perdues.
+
+Les documents liés à un rapport sont des liens natifs : `glpi_documents_items`, type `PluginRpCriDetail`, déclaré dans
+`document_types`. Le PDF joint au mail est rattaché à `PluginRpMailDocument` (même table, même numéro, jamais affiché) :
+la file de GLPI joint tous les documents de l'objet qu'on lui donne (`itemtype_trigger`), elle ne trouve là que le PDF.
 
 Le plugin crée aussi le gabarit de notification **Rapport PDF** (commentaire *Created by the plugin RP*), supprimé à
 la désinstallation.

@@ -59,11 +59,12 @@ Deux boutons ronds flottent en bas à droite de l'écran. On peut les déplacer 
 **Scanner / Rechercher** a deux onglets :
 
 - **BL / Ticket** : tapez un numéro de ticket ou de bon, ou scannez le QR code d'un rapport avec l'appareil photo
-  (bouton à droite du champ) ; les actions de signature s'affichent sous le résultat ;
+  (bouton à droite du champ) ; les actions de signature s'affichent sous le résultat. Avec le plugin Gestion, un bon pas
+  encore dans GLPI est cherché dans **Sage** : **Signer le BL** l'enregistre et ouvre la signature ;
 - **Par mot-clé** : cherche dans le contenu des tickets (titre, description, tâches, suivis), le numéro de série du
   matériel, les bons de livraison et les entités. Pratique pour « où ai-je vu ce numéro de série ? ».
 
-![Le scanner avec un résultat](../images/scanner.png)
+![Le scanner avec un résultat](../images/scanner.png) ![Un bon trouvé dans Sage](../images/scanner_sage.png)
 
 Le bouton **Signatures** d'un ticket reprend l'onglet du ticket en version téléphone :
 

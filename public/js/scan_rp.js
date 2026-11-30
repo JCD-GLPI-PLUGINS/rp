@@ -527,7 +527,7 @@
             } else if (item.badge.style === 'muted') {
                tone = 'bg-secondary';
             } else if (item.badge.style === 'sage') {
-               tone = 'bg-primary';
+               tone = 'bg-blue text-blue-fg';
             }
             badge = '<span class="badge ms-2 ' + tone + '">' + esc(item.badge.label) + '</span>';
          }

@@ -1,6 +1,6 @@
 <?php
 
-define('PLUGIN_RP_VERSION', '3.3.6');
+define('PLUGIN_RP_VERSION', '3.3.7');
 
 /**
  * Révision des fichiers JS/CSS.
@@ -12,7 +12,7 @@ define('PLUGIN_RP_VERSION', '3.3.6');
  *
  * À incrémenter à chaque modification d'un fichier de public/js ou public/css.
  */
-define('PLUGIN_RP_ASSETS_REV', '82');
+define('PLUGIN_RP_ASSETS_REV', '83');
 $_SESSION['PLUGIN_RP_VERSION'] = PLUGIN_RP_VERSION;
 
 // Minimal GLPI version,
@@ -268,6 +268,15 @@ function plugin_init_rp() {
       $rp_sign_page = '#^/sign\.php$#';
       \Glpi\Http\Firewall::addPluginStrategyForLegacyScripts('rp', $rp_sign_page, \Glpi\Http\Firewall::STRATEGY_NO_CHECK);
       \Glpi\Http\SessionManager::registerPluginStatelessPath('rp', $rp_sign_page);
+
+      // Documents liés à un rapport : types natifs de GLPI (GLPI → Documents les propose), rappel dans la fiche d'un
+      // document. Module « Rapports » coupé : rien de tout cela.
+      if (PluginRpHub::moduleOn('reports')) {
+         Plugin::registerClass('PluginRpCriDetail', ['document_types' => true]);
+         $PLUGIN_HOOKS['pre_show_tab']['rp'] = ['PluginRpLinkeddoc', 'documentNote'];
+         $PLUGIN_HOOKS['pre_item_add']['rp']['Document_Item'] = ['PluginRpLinkeddoc', 'beforeAdd'];
+         $PLUGIN_HOOKS['item_can']['rp']['Document_Item'] = ['PluginRpLinkeddoc', 'beforeChange'];
+      }
 
       if (Session::getLoginUserID()) {
          Plugin::registerClass('PluginRpProfile', ['addtabon' => 'Profile']);

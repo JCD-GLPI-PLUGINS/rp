@@ -37,6 +37,12 @@ Pour une intervention sur place, il n'y a qu'une étape : le **rapport d'interve
 visite. Pour une assistance à distance, le **rapport hotline**. Avec le plugin **Gestion**, le client signe le rapport
 **et** les bons de livraison en une seule fois.
 
+## Nouveau dans la version 3.3.7
+
+- **Documents liés** à un rapport : ajouter un fichier ou associer un document de GLPI, visibles des deux côtés, jamais
+  envoyés au client ([Retrouver et exporter les rapports](utilisateur/retrouver.md#les-documents-liés)).
+- **Scanner / Rechercher** de l'accueil trouve aussi les bons de Sage (avec le plugin Gestion).
+
 ## Nouveau dans la version 3.3.6
 
 - **Activation des modules** : chaque module (**Rapports**, **Rapports à générer**, **Signature à distance**) s'allume
@@ -61,8 +67,8 @@ Mode d'emploi : [Rapports à générer](utilisateur/a-generer.md). Mise en place
 
 | GLPI | Version du plugin | Branche |
 |---|---|---|
-| GLPI 11.0.x | 3.3.6 | `GLPI_11` |
-| GLPI 12.0.x | 3.3.6 | `GLPI_12` |
+| GLPI 11.0.x | 3.3.7 | `GLPI_11` |
+| GLPI 12.0.x | 3.3.7 | `GLPI_12` |
 
 Les écrans sont les mêmes dans les deux versions. Les captures de cette documentation viennent d'une instance de
 test : **toutes les données sont fictives** (clients, tickets, matériel, signatures).
