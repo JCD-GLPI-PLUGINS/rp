@@ -752,14 +752,14 @@ foreach ($tab_id as $key => $id) {
 
 // --------- SUIVI
    $sumsuivi = 0;
-   $querysuivi = $DB->doQuery("SELECT COUNT(*) AS cpt FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE items_id = $Ticket_id");
+   $querysuivi = $DB->doQuery("SELECT COUNT(*) AS cpt FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE glpi_itilfollowups.itemtype = 'Ticket' AND glpi_itilfollowups.items_id = $Ticket_id");
    if ($querysuivi) {
       $rowcount = $querysuivi->fetch_object();
       $sumsuivi = (int)($rowcount->cpt ?? 0);
    }
 
    if ($sumsuivi > 0){
-      $querysuivi = $DB->doQuery("SELECT glpi_itilfollowups.id, content, date, name FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE items_id = $Ticket_id $is_private");
+      $querysuivi = $DB->doQuery("SELECT glpi_itilfollowups.id, content, date, name FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE glpi_itilfollowups.itemtype = 'Ticket' AND glpi_itilfollowups.items_id = $Ticket_id $is_private");
          $pdf->Ln(5);
             if ($sumsuivi < 2){
                $sumsuivitext = 'Nombre de suivi : '.$sumsuivi;

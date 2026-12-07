@@ -11,7 +11,7 @@ nav_order: 1
 | Composant | GLPI 11 (branche `GLPI_11`) | GLPI 12 (branche `GLPI_12`) |
 |---|---|---|
 | GLPI | 11.0.x | 12.0.x |
-| Version du plugin | 3.3.x | 3.4.x |
+| Version du plugin | 3.3.x | 3.3.x (même numéro que pour GLPI 11) |
 | PHP | 8.2 ou plus | 8.3 ou plus |
 | Bibliothèque PDF | Fournie avec le plugin (FPDF) | idem |
 | Facultatif | Plugin **Gestion** (bons de livraison, tablettes), plugin **RT** (temps de trajet) | idem |
@@ -54,7 +54,7 @@ jour.
 
 {: .note }
 > Les anciennes versions créaient un gabarit **Rapport PDF** de plus à chaque mise à jour. Corrigé depuis la 3.3.3
-> (GLPI 11) et la 3.4.1 (GLPI 12) ; les doublons déjà créés se suppriment à la main dans **Configuration →
+> (GLPI 11) et la 3.4.1 (GLPI 12, numéro d'avant le numéro commun) ; les doublons déjà créés se suppriment à la main dans **Configuration →
 > Notifications → Modèles de notifications** s'ils ne servent à rien.
 
 ## Désinstaller

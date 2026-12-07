@@ -6,8 +6,10 @@ nav_order: 3
 
 # Tests et CI
 
-Le workflow `.github/workflows/ci.yml` tourne à chaque poussée sur la branche (`GLPI_11` ou `GLPI_12`), sur les
-demandes de fusion, et à la demande (*workflow_dispatch*).
+Le workflow `.github/workflows/ci.yml` est prévu pour tourner à chaque poussée sur la branche (`GLPI_11` ou
+`GLPI_12`), sur les demandes de fusion, et à la demande (*workflow_dispatch*).
+Les Actions du Forgejo sont désactivées : la CI ne tourne que là où un exécuteur compatible GitHub Actions est
+branché. Lancez au moins la syntaxe et le test des règles avant chaque version.
 
 | Tâche | Ce qu'elle vérifie |
 |---|---|
@@ -33,6 +35,10 @@ demandes de fusion, et à la demande (*workflow_dispatch*).
 | Personne en charge du matériel | Lue dans le texte du ticket : lignes « Nom » / « Prénom » de l'app Technicien, « Contact : … », « Utilisateur : … » ; reprise de la fiche déjà faite sur le ticket ; jamais un libellé pris pour un nom. |
 | Écritures dans GLPI | Aucun `addslashes()` dans le générateur, l'export massif et l'archive ZIP. |
 | Libellés et code | Plus de coquilles connues dans la configuration ; aucune adresse de serveur interne dans le code. |
+| Carte *Signature déportée* (Gestion) | La fenêtre ne l'affiche que par `PluginRpCri::canShowGestionRemoteCard()` : `pluginRpGestionUsable()`, puis `PluginGestionRemoteSign::canTrigger()` derrière `method_exists` ; sans utilisateur connecté, carte cachée, sans erreur. |
+| Script de Gestion dans la fenêtre | Dans `inc/cri.class.php`, chaque mention de `scripts_gestion.js` et de `window.GLPI_PLUG_RP` (hors commentaires) est dans un bloc dont la condition appelle `pluginRpGestionUsable()`, et non plus `Plugin::isPluginActive("gestion")` seul. |
+| Fonctions dans une méthode | Plus de `isCurrentUserAuthorized()` ; toute fonction nommée déclarée dans une fonction est gardée par `function_exists()` (sinon « Cannot redeclare » au second affichage). |
+| Scanner / Rechercher | Dans `ajax/scan.php`, chaque bon trouvé par son numéro passe `rp_scan_bl_visible()` avant d'être montré, et les deux requêtes lisent `entities_id` ; `rp_scan_bl_visible()` suit `PluginGestionCri::canAccessBl()` quand Gestion l'a (sinon : ticket lisible, ou entité du bon). |
 
 La génération des PDF n'a pas de test automatique : elle se vérifie en produisant chaque document sur le GLPI 12 de
 test (tickets fictifs MAIRIEEXEMPLE et CABINETDEMO : fiche, atelier avec QR code, signature sur téléphone, hotline,
@@ -41,8 +47,8 @@ export massif, génération et signature à distance en masse, envoi groupé, ac
 ## Avant de pousser
 
 - `php -l` sur les fichiers touchés et `node --check public/js/*.js` ;
-- fins de ligne : `inc/cri.class.php` est en CRLF dans la copie de travail, les autres en LF ; modifier en gardant la
-  fin de ligne de chaque fichier, et contrôler avec `git ls-files --eol` ;
+- fins de ligne : tous les fichiers sont en LF (Unix), `inc/cri.class.php` compris ; les garder ainsi, et contrôler
+  avec `git ls-files --eol` ;
 - appliquer d'abord sur `GLPI_12`, puis sur `GLPI_11` : les deux branches reçoivent les mêmes corrections ;
 - monter `PLUGIN_RP_ASSETS_REV` si un fichier de `public/js` ou `public/css` change.
 
@@ -54,5 +60,5 @@ export massif, génération et signature à distance en masse, envoi groupé, ac
    montée depuis la version précédente (et depuis une version plus ancienne) doivent donner la même base (tables,
    colonnes, index, vues, droits, réglages, chartes), et rejouer l'installation (`plugin:install --force`) ne doit
    plus rien changer. Le `CREATE TABLE` d'une installation neuve suit les types que la migration pose.
-3. Pousser sur la branche, attendre la CI verte, puis créer la release (`rp-x.y.z_glpi11` et `rp-x.y.z_glpi12`, même numéro sur les deux branches) avec
-   l'archive du dossier `rp`.
+3. Lancer les tests (voir plus haut), pousser sur la branche, puis créer la release (`rp-x.y.z_glpi11` et
+   `rp-x.y.z_glpi12`, même numéro sur les deux branches) avec l'archive du dossier `rp`.

@@ -23,7 +23,10 @@ class PluginRpProfile extends Profile {
          $ID   = $item->getID();
          $prof = new self();
          //self::addDefaultProfileInfos($ID,['plugin_rp_rapport_tech' => ALLSTANDARDRIGHT]);
-         self::addDefaultProfileInfos($ID,['plugin_rp' => ALLSTANDARDRIGHT]);
+         // Valeur posée seulement si la ligne manque. Un profil d'interface simplifiée
+         // (Self-Service) ne reçoit rien ; un profil standard garde la valeur d'avant.
+         $default = (($item->fields['interface'] ?? '') === 'helpdesk') ? 0 : ALLSTANDARDRIGHT;
+         self::addDefaultProfileInfos($ID,['plugin_rp' => $default]);
          $prof->showForm($ID);
       }
       return true;
@@ -502,8 +505,11 @@ class PluginRpProfile extends Profile {
             $myright['rights']      = $value;
             $profileRight->add($myright);
 
-            //Add right to the current session
-            $_SESSION['glpiactiveprofile'][$right] = $value;
+            // Session : seulement si c'est le profil actif. Ouvrir l'onglet RP
+            // d'un autre profil ne doit pas changer mes propres droits.
+            if ((int)($_SESSION['glpiactiveprofile']['id'] ?? 0) === (int)$profiles_id) {
+               $_SESSION['glpiactiveprofile'][$right] = $value;
+            }
          }
       }
    }

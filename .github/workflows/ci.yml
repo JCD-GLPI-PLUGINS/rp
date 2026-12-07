@@ -1,10 +1,9 @@
-# Vérification automatique à chaque envoi sur GitHub — même principe que FER et
-# Trackline.
+# Vérification prévue à chaque envoi, là où un exécuteur compatible est branché
+# (les Actions du Forgejo sont désactivées) — même principe que les autres plugins
+# (Gestion, Gestion des crédits, Espace client…).
 #
-# Pourquoi : il n'y a pas de PHP sur le poste de développement, et une erreur ne
-# se voyait qu'une fois en production. Le 02/11/2026, les fiches ticket et
-# utilisateur plantaient (« unexpected token public » dans un template Twig
-# compilé) à cause d'un Twig embarqué dans le vendor/ d'un plugin. Ce contrôle :
+# Pourquoi : repérer avant toute mise en service une erreur de syntaxe PHP, une classe
+# qui ne se charge plus ou un template Twig cassé. Ce contrôle :
 #
 #  1. Syntaxe     — `php -l` sur tout le plugin, pour chaque version de PHP
 #                   acceptée par GLPI 11 ;
@@ -19,7 +18,7 @@
 #                   Deux cas : installation neuve, et mise à jour depuis la
 #                   dernière release de la branche quand elle existe ;
 #  3. Dépendances — `composer audit` si le plugin a un composer.lock. NON
-#                   BLOQUANT, comme pour FER : une faille découverte dans une
+#                   BLOQUANT : une faille découverte dans une
 #                   dépendance ne doit pas empêcher un correctif urgent.
 
 name: CI

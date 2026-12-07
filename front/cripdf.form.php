@@ -378,7 +378,7 @@ if (!function_exists('rp_pdf_append_images')) {
     if (empty($_POST['NameUtilpMat'])) $_POST['NameUtilpMat'] = " ";
     if (empty($_POST['CoordUtilpMat'])) $_POST['CoordUtilpMat'] = " ";
     // Champs de la fiche de prise en charge absents d'un envoi par l'API ou par un
-    // formulaire plus ancien : « Undefined array key » en prod (02/11/2026).
+    // formulaire plus ancien : sans ces valeurs, « Undefined array key ».
     if (empty($_POST['model'])) $_POST['model'] = " ";
     if (empty($_POST['idsession'])) $_POST['idsession'] = " ";
     if (empty($_POST['DataSave'])) $_POST['DataSave'] = " ";
@@ -652,7 +652,7 @@ if (($config->fields['update_task_on_generate'] ?? 0) == 1) {
 
     if ($has_suivi_updates) {
         $suivi_contents = [];
-        $suivi_query = $DB->doQuery("SELECT id, content FROM glpi_itilfollowups WHERE items_id = $Ticket_id");
+        $suivi_query = $DB->doQuery("SELECT id, content FROM glpi_itilfollowups WHERE itemtype = 'Ticket' AND items_id = $Ticket_id");
         while ($row = $DB->fetchArray($suivi_query)) {
             $suivi_contents[(int)$row['id']] = $row['content'];
         }
@@ -1445,7 +1445,7 @@ if($config->fields['use_publictask'] == 1){
         $sumsuivi = 0;
         if (!empty($selected_suivi_ids)) {
             $suivi_ids_in = implode(',', array_keys($selected_suivi_ids));
-            $query = $DB->doQuery("SELECT COUNT(*) AS cpt FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE items_id = $Ticket_id AND glpi_itilfollowups.id IN ($suivi_ids_in)");
+            $query = $DB->doQuery("SELECT COUNT(*) AS cpt FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE glpi_itilfollowups.itemtype = 'Ticket' AND glpi_itilfollowups.items_id = $Ticket_id AND glpi_itilfollowups.id IN ($suivi_ids_in)");
             if ($query) {
                 $rowcount = $query->fetch_object();
                 $sumsuivi = (int)($rowcount->cpt ?? 0);
@@ -1453,7 +1453,7 @@ if($config->fields['use_publictask'] == 1){
         }
 
         if ($sumsuivi > 0){
-            $querysuivi = $DB->doQuery("SELECT glpi_itilfollowups.id, content, date, name FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE items_id = $Ticket_id $is_private");
+            $querysuivi = $DB->doQuery("SELECT glpi_itilfollowups.id, content, date, name FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE glpi_itilfollowups.itemtype = 'Ticket' AND glpi_itilfollowups.items_id = $Ticket_id $is_private");
                $pdf->Ln(5);
                     if ($sumsuivi < 2){
                         $sumsuivitext = 'Nombre de suivi : '.$sumsuivi;

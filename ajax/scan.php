@@ -124,6 +124,22 @@ if (preg_match('#^https?://#i', $q)) {
 }
 
 /**
+ * Bon visible par l'utilisateur : son ticket lisible, ou à défaut son entité. C'est la règle de Gestion
+ * (PluginGestionCri::canAccessBl), reprise ici pour un Gestion plus ancien qui ne l'a pas. Le bon d'un autre client
+ * n'est jamais montré : ni son nom, ni son état, ni son ticket, ni son id.
+ */
+function rp_scan_bl_visible(array $row): bool {
+   if (class_exists('PluginGestionCri') && method_exists('PluginGestionCri', 'canAccessBl')) {
+      return PluginGestionCri::canAccessBl($row);
+   }
+   $tickets_id = (int)($row['tickets_id'] ?? 0);
+   if ($tickets_id > 0 && (new Ticket())->can($tickets_id, READ)) {
+      return true;
+   }
+   return Session::haveAccessToEntity((int)($row['entities_id'] ?? 0));
+}
+
+/**
  * Construit une ligne de résultat pour un bon de livraison.
  */
 function rp_scan_bl_result(array $row, string $gestion_webdir, string $rootdoc): array {
@@ -329,10 +345,13 @@ if (preg_match('/\bB[LC]\s?0*(\d{3,8})\b/i', $q, $m)) {
 $bl_digits = preg_match('/^0*(\d{5,8})$/', $q, $m) ? 'BL' . $m[1] : '';
 $bl_exact  = false; // ce numéro exact est déjà dans GLPI : inutile d'interroger SAGE
 $notice    = '';
+// Bon d'un ticket ou d'un client que l'utilisateur ne voit pas (rp_scan_bl_visible) : même phrase que l'ajout rapide
+// du plugin Gestion.
+$hidden_notice = __("Ce BL est déjà enregistré pour un ticket ou un client auquel vous n'avez pas accès.", 'rp');
 
 if ($bl_number !== '' && $can_read_bl) {
    $rows = $DB->request([
-      'SELECT' => ['id', 'bl', 'bl_number', 'signed', 'tickets_id'],
+      'SELECT' => ['id', 'bl', 'bl_number', 'signed', 'tickets_id', 'entities_id'],
       'FROM'   => 'glpi_plugin_gestion_surveys',
       'WHERE'  => [
          'OR' => [
@@ -344,7 +363,14 @@ if ($bl_number !== '' && $can_read_bl) {
       'LIMIT'  => 10,
    ]);
    foreach ($rows as $row) {
-      $bl_exact  = $bl_exact || strcasecmp((string)$row['bl_number'], $bl_number) === 0;
+      $exact    = strcasecmp((string)$row['bl_number'], $bl_number) === 0;
+      $bl_exact = $bl_exact || $exact;
+      if (!rp_scan_bl_visible($row)) {
+         if ($exact) {
+            $notice = $hidden_notice;
+         }
+         continue;
+      }
       $results[] = rp_scan_bl_result($row, $gestion_webdir, $rootdoc);
    }
 }
@@ -354,7 +380,7 @@ $ticket_id = 0;
 if (preg_match('/^#?\s*0*(\d{1,10})$/', $q, $m)) {
    $ticket_id = (int)$m[1];
 } elseif (preg_match('/\bTICKET\s*(?:N\s*[°ºo]?)?\s*[:#-]?\s*0*(\d{2,10})\b/iu', $q, $m)) {
-   // les rapports du plugin impriment « TICKET : 55375 »
+   // les rapports du plugin impriment « TICKET : 1234 »
    $ticket_id = (int)$m[1];
 }
 
@@ -368,13 +394,17 @@ if ($can_read_ticket && $ticket_id > 0) {
 // ---- 2 bis) BL saisi par son seul numéro, puis BL pas encore dans GLPI : SAGE, comme « Signature BL » ----
 if ($can_read_bl && $bl_digits !== '') {
    foreach ($DB->request([
-      'SELECT' => ['id', 'bl', 'bl_number', 'signed', 'tickets_id'],
+      'SELECT' => ['id', 'bl', 'bl_number', 'signed', 'tickets_id', 'entities_id'],
       'FROM'   => 'glpi_plugin_gestion_surveys',
       'WHERE'  => ['bl_number' => $bl_digits],
       'ORDER'  => ['signed ASC', 'id DESC'],
       'LIMIT'  => 10,
    ]) as $row) {
-      $bl_exact  = true;
+      $bl_exact = true;
+      if (!rp_scan_bl_visible($row)) {
+         $notice = $hidden_notice;
+         continue;
+      }
       $results[] = rp_scan_bl_result($row, $gestion_webdir, $rootdoc);
    }
 }

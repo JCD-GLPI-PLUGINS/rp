@@ -15,8 +15,8 @@ nav_order: 1
 | `inc/` | Classes `PluginRp*` (ci-dessous). |
 | `front/index.php` | **L'accueil** du plugin, page de l'entrée du menu (`PluginRpHub`). |
 | `front/cripdf.form.php` | **Le générateur** : reçoit la fenêtre postée, écrit le PDF, crée le document, la ligne du rapport, les tâches et suivis, envoie le mail. |
-| `front/` (autres) | Configuration, chartes, liste des rapports (`cridetail.php`), signature du technicien (`generatecri.php`), page mobile (`mobile.php`), export massif (`export.massive.php`, `download.export.php`), documentation de l'API (`api_docs.php`). |
-| `ajax/` | `cri.php` (charge les fenêtres), `ticket_actions.php` (bouton flottant du ticket), `scan.php` (scanner), `mobilelink.php`, `offline_status.php`, `togenerate.php` (contrôle, rattachement et envoi groupé de *Rapports à générer*) ; `csrf.php` sur GLPI 11 seulement. |
+| `front/` (autres) | Configuration, chartes, liste des rapports (`cridetail.php`), signature du technicien (`generatecri.php`), page mobile (`mobile.php`), export massif (`export.massive.php`, `download.export.php`), documentation de l'API (`api_docs.php`). `cri.send.php` est désactivé (403, depuis la 3.3.8) : les PDF s'ouvrent par `front/document.send.php?docid=…` de GLPI. |
+| `ajax/` | `cri.php` (charge les fenêtres), `ticket_actions.php` (bouton flottant du ticket), `scan.php` (scanner : un bon n'y est montré que s'il est accessible, règle de Gestion), `mobilelink.php`, `offline_status.php`, `togenerate.php` (contrôle, rattachement et envoi groupé de *Rapports à générer*) ; `csrf.php` sur GLPI 11 seulement. |
 | `front/togenerate.php`, `front/hotlinetogenerate.php`, `front/reporttogenerate.php`, `front/togenerate.job.php` | *Rapports à générer* : entrée *À générer* du menu (ouvre la première liste permise), les deux listes, page de suivi d'une génération ou d'un envoi en masse. |
 | `public/api/` | `ticket_prepare.php`, `ticket_generate.php`, `ticket_sign.php`. |
 | `public/js/` | `scripts_rp.js` (fenêtres, cadre de signature, envoi), `fab_rp.js` (boutons flottants), `scan_rp.js` (scanner), `mobilelink_rp.js` (lien dans le message de création), `rp_outbox.js` (file hors ligne, jumelle de celle de Gestion). |
@@ -26,13 +26,13 @@ nav_order: 1
 
 | Classe | Rôle |
 |---|---|
-| `PluginRpCriDetail` | Onglet du ticket (cartes, bandeau), liste *Tous les rapports*, purge d'un document. |
+| `PluginRpCriDetail` | Onglet du ticket (cartes, bandeau), liste *Tous les rapports*, purge d'un document. `canSeeTab()` : droit de l'onglet, relu par `getTabNameForItem()` **et** par `displayTabContentForItem()`, car `ajax/common.tabs.php` affiche un onglet forcé par son adresse sans repasser par le premier. |
 | `PluginRpHub` | Accueil en modules (`front/index.php`) : compteurs, une carte par module, barre *Accueil* des pages, entrée du menu (une option par page, fil d'Ariane et *Chercher dans le menu*), interrupteur *Rapports à générer*. Gabarit commun avec Gestion. |
 | `PluginRpProof` | Preuves de signature et signature à distance : dossier de preuve, journal chaîné, page du client (`public/sign.php`), rejeu de la génération une fois le document signé, onglet **Preuve** de la fiche d'un rapport, colonne **Preuve** de la liste, lignes cliquables de l'historique, tâche automatique `esign`. |
 | `PluginRpSignrequest` | Liste native « Signatures à distance » (suivi des demandes) : options de recherche, actions de masse *Relancer* et *Annuler la demande*, suppression définitive native des demandes closes (annulées, expirées, refusées). La logique reste dans `PluginRpProof`. |
 | `PluginRpTogenerate` | *Rapports à générer* : base commune des deux listes (vue SQL par liste, options de recherche, colonnes, bouton **Générer**, actions de masse *Générer les rapports* et *Faire signer à distance*, page de suivi). Lecture seule : une ligne est un ticket. |
 | `PluginRpHotlinetogenerate`, `PluginRpReporttogenerate` | Les deux sous-onglets : vue SQL, critères d'ouverture, colonnes propres (crédit ; tâches). |
-| `PluginRpCri` | Fenêtres de la fiche, du rapport d'intervention et du rapport hotline. |
+| `PluginRpCri` | Fenêtres de la fiche, du rapport d'intervention et du rapport hotline. Carte *Signature déportée (tablette)* de Gestion : `canShowGestionRemoteCard()` (3.3.8), soit `pluginRpGestionUsable()` puis `PluginGestionRemoteSign::canTrigger()`, appelée derrière `method_exists` ; pour un Gestion sans `canTrigger()`, `gestionRemoteLegacyRule()` relit `RemoteSignatureOn` et `RemoteSignatureUsers` (entiers ou chaînes de chiffres). Le bloc Gestion de la fenêtre (racine `window.GLPI_PLUG_RP`, `scripts_gestion.js`, carte) ne s'exécute que si `pluginRpGestionUsable()` (3.3.8 ; avant, dès que Gestion était actif) : module *Bons de livraison* coupé, la fenêtre est celle de RP sans Gestion. Le tracé de la signature reste celui de RP (`scripts_rp.js`) ; `scripts_gestion.js` y sert au bouton et à la relève de la carte, et à la bascule *Rapport / Rapport + BL*. Aucune fonction déclarée dans `showForm()`. |
 | `PluginRpPreparation` | Fenêtre et données du rapport d'atelier ; question « Que devient le matériel ? ». |
 | `PluginRpTicketActions` | Actions de signature possibles sur un ticket et **étape suivante** (source unique). |
 | `PluginRpTicketInfo` | Préremplissage : données déjà saisies, matériel associé, formulaire GLPI, texte du ticket, demandeur. |
@@ -152,7 +152,9 @@ Points d'attention :
   ensuite, et le fichier est vérifié sur le disque avant ;
 - en mode un seul exemplaire (`multi_doc = 0`), régénérer réécrit la ligne du document vers le nouveau PDF puis
   supprime l'ancien fichier, sauf s'il est partagé avec des bons signés ;
-- aucune écriture ne passe par `addslashes()` : GLPI échappe lui-même.
+- aucune écriture ne passe par `addslashes()` : GLPI échappe lui-même ;
+- les suivis se lisent toujours avec `itemtype = 'Ticket'` (fenêtre, générateur, export massif, API) : un changement
+  ou un problème peut porter le même numéro que le ticket.
 
 ## L'étape suivante
 

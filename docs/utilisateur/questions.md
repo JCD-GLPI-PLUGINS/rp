@@ -13,8 +13,8 @@ aussi ouvrir ou fermer une fonction à quelques personnes précises. Demandez-lu
 
 ## Le bouton Générer de la carte Rapport d'intervention ouvre une fenêtre « Rapport + BL ».
 
-Le ticket a des bons de livraison à faire signer (plugin Gestion) : le client signe le rapport et les bons en une
-fois. C'est voulu.
+Le ticket a des bons de livraison à faire signer (plugin Gestion, module *Bons de livraison* allumé) : le client
+signe le rapport et les bons en une fois. C'est voulu.
 
 ## J'ai ajouté une tâche après la signature : le bandeau me redemande le rapport.
 

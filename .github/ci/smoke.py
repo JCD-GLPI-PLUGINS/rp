@@ -4,7 +4,7 @@ Connexion en glpi/glpi, puis :
   - accueil, nouveau ticket, ticket existant, utilisateur, configuration,
     entité racine, profil Super-Admin, avec TOUS leurs onglets (c'est là que
     les plugins s'accrochent, et là que les templates Twig cassés se voient :
-    le formulaire ticket et le formulaire utilisateur, le 02/11/2026) ;
+    le formulaire ticket et le formulaire utilisateur) ;
   - les pages du plugin trouvées dans le menu de GLPI.
 
 Échoue sur une réponse HTTP 500, une page d'erreur GLPI, ou la moindre ligne

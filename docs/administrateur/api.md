@@ -51,6 +51,11 @@ Champs principaux de `ticket_generate` : `ticket_id`, `document_type`, `signatur
 Erreurs les plus fréquentes : `missing_ticket_id`, `invalid_document_type`, `ticket_not_found`, et
 `generate_not_persisted` quand la génération a été refusée (rien n'est enregistré).
 
+`ticket_sign` en mode `both`, ou `auto` quand le ticket a des bons de livraison, passe par le plugin Gestion. Le compte
+de l'application doit alors avoir aussi **Documents à signer → Signer** dans Gestion, et l'accès au bon (ticket lisible, ou
+entité du bon). Sinon la réponse est un refus 403 `combined_sign_failed`, avec la raison dans `message` : rien n'est
+signé ni généré. En mode `auto`, ce refus ne fait pas repasser au rapport seul.
+
 ## Exemple
 
 ```bash

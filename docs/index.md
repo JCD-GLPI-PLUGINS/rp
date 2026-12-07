@@ -37,6 +37,20 @@ Pour une intervention sur place, il n'y a qu'une étape : le **rapport d'interve
 visite. Pour une assistance à distance, le **rapport hotline**. Avec le plugin **Gestion**, le client signe le rapport
 **et** les bons de livraison en une seule fois.
 
+## Nouveau dans la version 3.3.8
+
+- **Correctifs de sécurité** : l'onglet *Signatures (rapports)* vérifie de nouveau le droit de l'onglet ;
+  `front/cri.send.php` est désactivé ; un rapport ne prend plus que les suivis du ticket.
+- **Droits Self-Service** : un profil d'interface simplifiée ne reçoit plus d'office *Configuration du plugin*.
+- **Carte *Signature déportée (tablette)*** (plugin Gestion) : elle suit la règle de Gestion et disparaît quand le
+  module *Bons de livraison* est coupé ; avec Gestion 1.8.9, un refus s'y affiche en une phrase
+  ([Fiche de prise en charge](utilisateur/prise-en-charge.md)).
+- **Avec Gestion 1.8.9** : le compte de l'application tablette doit avoir *Documents à signer → Signer* dans Gestion
+  ([API et applications](administrateur/api.md)).
+- **Une action à la main**, une seule fois : *Administration › Profils › Self-Service*, onglet *Rapport / Prise en
+  charge* : décocher *Configuration du plugin*, puis *Sauvegarder*. De même pour chaque autre profil d'interface
+  simplifiée ([Droits](administrateur/droits.md)).
+
 ## Nouveau dans la version 3.3.7
 
 - **Documents liés** à un rapport : ajouter un fichier ou associer un document de GLPI, visibles des deux côtés, jamais
@@ -67,8 +81,8 @@ Mode d'emploi : [Rapports à générer](utilisateur/a-generer.md). Mise en place
 
 | GLPI | Version du plugin | Branche |
 |---|---|---|
-| GLPI 11.0.x | 3.3.7 | `GLPI_11` |
-| GLPI 12.0.x | 3.3.7 | `GLPI_12` |
+| GLPI 11.0.x | 3.3.8 | `GLPI_11` |
+| GLPI 12.0.x | 3.3.8 | `GLPI_12` |
 
 Les écrans sont les mêmes dans les deux versions. Les captures de cette documentation viennent d'une instance de
 test : **toutes les données sont fictives** (clients, tickets, matériel, signatures).

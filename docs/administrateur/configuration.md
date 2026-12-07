@@ -8,8 +8,9 @@ nav_order: 3
 
 **Où :** **Configuration → Plugins**, cliquez sur **Rapport** ; ou **Configuration → Générale**, onglet **Rapport /
 Prise en charge**.
-Il faut le droit *Configuration du plugin*. Sur GLPI 12, la page est en *zone sensible* : GLPI redemande votre mot de
-passe.
+Il faut le droit *Configuration* de GLPI en *Mettre à jour* (profil, onglet *Configuration*, ligne *Configuration*) ;
+la ligne *Configuration du plugin* de l'onglet *Rapport / Prise en charge* du profil n'a aucun effet. Sur GLPI 12,
+la page est en *zone sensible* : GLPI redemande votre mot de passe.
 
 La page est faite de cartes ; le bouton **Enregistrer** en bas les enregistre toutes.
 
@@ -38,7 +39,7 @@ Réglages communs avec le plugin Gestion. Le module lui-même s'allume ou se cou
 | **Validité du lien (jours)** | Durée de validité du lien envoyé au client (7 d'origine). Passé ce délai, la demande est marquée *Expirée*. |
 | **Nombre de relances automatiques** | Nombre de relances par e-mail tant que le client n'a ni signé ni refusé (2 d'origine ; 0 : aucune). |
 | **Relance tous les (jours)** | Jours entre deux relances (2 d'origine) ; la première part après ce même délai. |
-| **Mail client : domaines à ne pas proposer** | Vos domaines internes, séparés par une virgule (`exemple.fr, autre-societe.fr`). Leurs adresses ne sont jamais proposées dans **Mail client** ; une adresse se saisit toujours à la main. |
+| **Mail client : domaines à ne pas proposer** | Vos domaines internes, séparés par une virgule (`exemple.fr, autre-societe.fr`). Leurs adresses ne sont jamais proposées dans **Mail client** ; une adresse se saisit toujours à la main. Vide à l'installation. |
 | **Mail de demande de signature** | Le modèle de notification GLPI du mail qui porte le lien de signature (et des relances). |
 | **Mail du code de validation** | Le modèle du mail qui porte le code à 6 chiffres. |
 

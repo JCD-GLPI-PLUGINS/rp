@@ -67,7 +67,7 @@ par les anciennes versions restent lisibles : seul `glpi_documents.filepath` fai
 
 | Droit (`glpi_profilerights.name`) | Niveaux |
 |---|---|
-| `plugin_rp` | Configuration du plugin (mise à jour) |
+| `plugin_rp` | Configuration du plugin (mise à jour). Valeur par défaut posée à l'ouverture de l'onglet Profil : 31 pour une interface standard, 0 pour une interface simplifiée (`helpdesk`). Les pages de configuration contrôlent en réalité le droit GLPI `config`. |
 | `plugin_rp_pdf` | Export massif (création) |
 | `plugin_rp_fiche`, `plugin_rp_rapport_tech`, `plugin_rp_rapport_hotline`, `plugin_rp_rapport_preparation` | Lecture, mise à jour, création, purge |
 | `plugin_rp_mobile`, `plugin_rp_lien_mobile` | Lecture |
