@@ -61,8 +61,8 @@ class PluginRpProof extends CommonDBTM {
    const CFG = 'plugin:esign';
    /** Commentaire des modèles de notification créés ici : sert à les retrouver. */
    const TPL_COMMENT = 'Created by the plugin esign';
-   /** Domaines exclus des propositions de « Mail client » à la première mise en service (réglage modifiable). */
-   const MAIL_EXCLUDE_START = 'jcd-groupe.fr, pclease.fr';
+   /** Domaines exclus des propositions de « Mail client » à la première mise en service : aucun (à remplir). */
+   const MAIL_EXCLUDE_START = '';
    /** Enveloppe d'un envoi groupé : un mail et un code pour plusieurs documents (lignes rattachées par group_id). */
    const GROUP_KIND = 'group';
    /** Envois en masse en cours de préparation, en session : clé => documents, résultats. */
@@ -437,7 +437,7 @@ class PluginRpProof extends CommonDBTM {
          if (empty($cfg['tpl_init'])) {
             self::ensureTemplates();
          }
-         // Règle d'exclusion de départ : ces domaines ne sont pas des adresses de clients. Modifiable dans les réglages.
+         // Règle d'exclusion de départ : vide, à remplir dans les réglages. Un réglage déjà enregistré est gardé.
          if (!array_key_exists('mail_exclude', $cfg)) {
             Config::setConfigurationValues(self::CFG, ['mail_exclude' => self::MAIL_EXCLUDE_START]);
          }
@@ -3688,6 +3688,11 @@ class PluginRpProof extends CommonDBTM {
       if ($tickets_id <= 0 || !self::ready() || !self::remoteSwitch()) {
          return;
       }
+      // Réservée à qui suit ou envoie les demandes, ou a l'onglet de signature : un client qui force l'onglet de son
+      // ticket n'y lit ni l'adresse du destinataire ni les documents.
+      if (!self::canFollow() && !self::canRemote() && !self::canTicketTab()) {
+         return;
+      }
       $reqs = iterator_to_array($DB->request([
          'FROM'  => self::T_REQUEST,
          'WHERE' => ['tickets_id' => $tickets_id, 'status' => ['pending', 'opened', 'verified']],
@@ -3717,6 +3722,17 @@ class PluginRpProof extends CommonDBTM {
          echo '</td></tr>';
       }
       echo '</tbody></table></div></div>';
+   }
+
+   /**
+    * Droit de l'onglet de signature du ticket, qui porte la carte des demandes en attente. Relu ici : un onglet
+    * forcé par son adresse (ajax/common.tabs.php) s'affiche sans repasser par getTabNameForItem.
+    */
+   private static function canTicketTab(): bool {
+      if (self::PLUGIN === 'rp') {
+         return class_exists('PluginRpCriDetail') && method_exists('PluginRpCriDetail', 'canSeeTab') && PluginRpCriDetail::canSeeTab();
+      }
+      return Session::haveRight('plugin_gestion_sign', READ);
    }
 
    /**

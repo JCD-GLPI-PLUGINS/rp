@@ -10,7 +10,13 @@
  *  - fiche de prise en charge en vrai HTML : plus de balises en toutes lettres dans le PDF ni dans la tâche ;
  *  - personne en charge du matériel lue dans le texte du ticket (dont celui de l'app Technicien) ;
  *  - aucune écriture dans GLPI passée par addslashes() (barres obliques visibles : « l'accueil »).
- *  - libellés de la configuration sans coquilles ; aucune adresse de serveur interne dans le code.
+ *  - libellés de la configuration sans coquilles ; aucune adresse de serveur interne dans le code ;
+ *  - carte « Signature déportée » de Gestion (3.3.8) : règle de Gestion, appelée derrière method_exists ;
+ *  - script de Gestion (scripts_gestion.js, window.GLPI_PLUG_RP) dans la fenêtre RP (3.3.8) : seulement si Gestion
+ *    est utilisable (pluginRpGestionUsable()), pas dès que Gestion est actif ;
+ *  - Scanner / Rechercher (3.3.8) : un bon trouvé par son numéro n'est montré que s'il est accessible (règle de
+ *    Gestion : son ticket lisible, sinon son entité) ;
+ *  - aucune fonction déclarée dans une fonction sans garde function_exists() (« Cannot redeclare »).
  *
  * Usage : php test_regles.php <dossier GLPI>
  */
@@ -157,6 +163,170 @@ foreach ($it as $file) {
     }
 }
 $check('code : aucune adresse de serveur interne', $internal === [], implode(', ', $internal));
+
+// --- Carte « Signature déportée » de Gestion dans la fenêtre RP (3.3.8) --------------------------------------------
+// Le code est lu sans ses commentaires : ils racontent l'historique et ne comptent pas.
+$codeOf = static function (string $source): string {
+    $out = '';
+    foreach (token_get_all($source) as $t) {
+        if (is_array($t) && in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true)) {
+            continue;
+        }
+        $out .= is_array($t) ? $t[1] : $t;
+    }
+    return $out;
+};
+if (!class_exists('PluginRpCri')) {
+    include_once "$plugin/inc/cri.class.php";
+}
+$card = new ReflectionMethod('PluginRpCri', 'canShowGestionRemoteCard');
+$lines = file((string) $card->getFileName());
+$body = $codeOf("<?php\n" . implode('', array_slice($lines, $card->getStartLine() - 1, $card->getEndLine() - $card->getStartLine() + 1)));
+$guard = strpos($body, "method_exists('PluginGestionRemoteSign', 'canTrigger')");
+$call  = strpos($body, 'PluginGestionRemoteSign::canTrigger()');
+$check('carte tablette : règle de Gestion (Gestion utilisable, puis canTrigger() derrière method_exists)',
+    str_contains($body, 'pluginRpGestionUsable()') && $guard !== false && $call !== false && $guard < $call);
+$criCode = $codeOf($cri);
+$check('carte tablette : la fenêtre ne l\'affiche que par canShowGestionRemoteCard()',
+    str_contains($criCode, 'if (self::canShowGestionRemoteCard())') && substr_count($criCode, "'RemoteSignatureOn'") === 1);
+if (!function_exists('pluginRpGestionUsable')) {
+    include_once "$plugin/setup.php";
+}
+try {
+    $shown = $card->invoke(null);
+    $err = '';
+} catch (Throwable $e) {
+    $shown = true;
+    $err = $e->getMessage();
+}
+$check('carte tablette : sans utilisateur connecté, cachée, sans erreur', $shown === false, $err);
+
+// --- Script de Gestion dans la fenêtre RP (3.3.8) --------------------------------------------------------------------
+// Module « Bons de livraison » coupé, Gestion ne charge pas scripts_gestion.js. La fenêtre RP le chargeait encore dès
+// que Gestion était actif (Plugin::isPluginActive) : le script lançait à l'ouverture d'un ticket un appel à
+// auto_associate_bl.php, refusé (403). Chaque mention de ce script et de window.GLPI_PLUG_RP dans le code de la fenêtre
+// (hors commentaires) doit être dans un bloc dont la condition appelle pluginRpGestionUsable().
+$ifCondition = static function (string $before): string {   // condition du « if (…) » qui finit $before, sinon ''
+    $s = rtrim($before);
+    if ($s === '' || substr($s, -1) !== ')') {
+        return '';
+    }
+    for ($i = strlen($s) - 1, $depth = 0; $i >= 0; $i--) {
+        if ($s[$i] === ')') {
+            $depth++;
+        } elseif ($s[$i] === '(' && --$depth === 0) {
+            break;
+        }
+    }
+    return $i >= 0 && preg_match('/\b(else)?if\s*$/', substr($s, 0, $i)) === 1 ? substr($s, $i + 1, -1) : '';
+};
+$guarded = static function (string $source, array $needles) use ($ifCondition): array {
+    $found = [];
+    $stack = [];   // condition du « if » qui ouvre chaque accolade encore ouverte ('' si ce n'est pas un if)
+    $prefix = '';
+    foreach (token_get_all($source) as $t) {
+        if (is_array($t) && in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true)) {
+            continue;
+        }
+        $text = is_array($t) ? $t[1] : $t;
+        if ($t === '{' || (is_array($t) && in_array($t[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
+            $stack[] = $ifCondition(substr($prefix, -2000));
+        } elseif ($t === '}') {
+            array_pop($stack);
+        } else {
+            foreach ($needles as $needle) {
+                if (str_contains($text, $needle)) {
+                    $found[] = ['what' => $needle, 'line' => is_array($t) ? $t[2] : 0,
+                        'ok' => array_filter($stack, static fn (string $c): bool => str_contains($c, 'pluginRpGestionUsable()')) !== []];
+                }
+            }
+        }
+        $prefix .= $text;
+    }
+    return $found;
+};
+$uses = $guarded($cri, ['scripts_gestion.js', 'GLPI_PLUG_RP']);
+$bad  = array_map(static fn (array $u): string => "{$u['what']} ligne {$u['line']}", array_filter($uses, static fn (array $u): bool => !$u['ok']));
+$check('script de Gestion : la fenêtre RP ne le charge que si pluginRpGestionUsable() (module « Bons de livraison » allumé)',
+    count(array_unique(array_column($uses, 'what'))) === 2 && $bad === [], $bad === [] ? count($uses) . ' mention(s)' : implode(', ', $bad));
+
+// --- Scanner / Rechercher (3.3.8) : un bon trouvé par son numéro n'est montré que s'il est accessible -------------
+// Règle de Gestion (PluginGestionCri::canAccessBl : ticket lisible, sinon entité du bon), reprise par
+// rp_scan_bl_visible() pour un Gestion qui ne l'a pas. Avant : tout bon, quel que soit son client (nom, état, ticket).
+$scan = $codeOf((string) file_get_contents("$plugin/ajax/scan.php"));
+$check('scanner : chaque bon trouvé par son numéro passe rp_scan_bl_visible() avant d\'être montré',
+    substr_count($scan, 'rp_scan_bl_result($row,') === 2
+    && preg_match_all('/if \(!rp_scan_bl_visible\(\$row\)\) \{.{0,160}?continue;\s*\}\s*\$results\[\] = rp_scan_bl_result\(\$row,/s', $scan) === 2
+    && preg_match_all("/'SELECT'\s*=>\s*\['id', 'bl', 'bl_number', 'signed', 'tickets_id', 'entities_id'\]/", $scan) === 2);
+$check('scanner : rp_scan_bl_visible() suit PluginGestionCri::canAccessBl() quand Gestion l\'a',
+    preg_match('/function rp_scan_bl_visible\(array \$row\): bool \{\s*if \(class_exists\(\'PluginGestionCri\'\) && method_exists\(\'PluginGestionCri\', \'canAccessBl\'\)\) \{\s*return PluginGestionCri::canAccessBl\(\$row\);/', $scan) === 1);
+
+// --- Fonctions déclarées dans une fonction : « Cannot redeclare » au second appel dans la même requête ------------
+$nested = static function (string $source): array {
+    $found = [];
+    $tokens = token_get_all($source);
+    $prefix = '';
+    $depth = 0;
+    $bodies = [];   // profondeur d'accolade de chaque corps de fonction ouvert
+    $pending = false;
+    foreach ($tokens as $i => $t) {
+        $text = is_array($t) ? $t[1] : $t;
+        if (is_array($t) && in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true)) {
+            continue;
+        }
+        if (is_array($t) && $t[0] === T_FUNCTION) {
+            $j = $i + 1;
+            while (isset($tokens[$j]) && (is_array($tokens[$j]) ? $tokens[$j][0] === T_WHITESPACE : $tokens[$j] === '&')) {
+                $j++;
+            }
+            if ($bodies !== [] && isset($tokens[$j]) && is_array($tokens[$j]) && $tokens[$j][0] === T_STRING) {
+                $name = $tokens[$j][1];
+                $guarded = preg_match('/function_exists\(\s*[\'"]' . preg_quote($name, '/') . '[\'"]\s*\)/i', substr($prefix, -400)) === 1;
+                $found[] = ['name' => $name, 'line' => $t[2], 'guarded' => $guarded];
+            }
+            $pending = true;
+        } elseif (is_array($t) && in_array($t[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
+            $depth++;
+        } elseif ($t === ';' && $pending) {
+            $pending = false;
+        } elseif ($t === '{') {
+            $depth++;
+            if ($pending) {
+                $bodies[] = $depth;
+                $pending = false;
+            }
+        } elseif ($t === '}') {
+            if ($bodies !== [] && end($bodies) === $depth) {
+                array_pop($bodies);
+            }
+            $depth--;
+        }
+        $prefix .= $text;
+    }
+    return $found;
+};
+$redeclared = [];
+$unguarded  = [];
+$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($plugin, FilesystemIterator::SKIP_DOTS));
+foreach ($files as $file) {
+    $path = str_replace('\\', '/', $file->getPathname());
+    if (preg_match('#/(vendor|node_modules|\.git|\.github)/#', $path) || !str_ends_with($path, '.php')) {
+        continue;
+    }
+    $rel    = substr($path, strlen(str_replace('\\', '/', $plugin)) + 1);
+    $source = (string) file_get_contents($path);
+    if (preg_match('/\bfunction\s+isCurrentUserAuthorized\b/i', $codeOf($source))) {
+        $redeclared[] = $rel;
+    }
+    foreach ($nested($source) as $f) {
+        if (!$f['guarded']) {
+            $unguarded[] = "$rel:{$f['line']} {$f['name']}()";
+        }
+    }
+}
+$check('fonctions : isCurrentUserAuthorized() n\'est plus déclarée', $redeclared === [], implode(', ', $redeclared));
+$check('fonctions : toute fonction déclarée dans une fonction est gardée par function_exists()', $unguarded === [],
+    implode(', ', $unguarded));
 
 echo $failures === 0 ? "\nToutes les règles sont respectées.\n" : "\n$failures règle(s) en échec.\n";
 exit($failures === 0 ? 0 : 1);

@@ -1,6 +1,6 @@
 <?php
 
-define('PLUGIN_RP_VERSION', '3.3.7');
+define('PLUGIN_RP_VERSION', '3.3.8');
 
 /**
  * Révision des fichiers JS/CSS.
@@ -12,7 +12,7 @@ define('PLUGIN_RP_VERSION', '3.3.7');
  *
  * À incrémenter à chaque modification d'un fichier de public/js ou public/css.
  */
-define('PLUGIN_RP_ASSETS_REV', '84');
+define('PLUGIN_RP_ASSETS_REV', '85');
 $_SESSION['PLUGIN_RP_VERSION'] = PLUGIN_RP_VERSION;
 
 // Minimal GLPI version,
@@ -224,15 +224,26 @@ if (!function_exists('pluginRpGestionUsable')) {
    /**
     * Le plugin Gestion est-il utilisable par RP : actif, ET son module « Bons de livraison » allumé dans ses réglages
     * (Gestion 1.8.7 et plus) ? Sinon RP travaille seul : ni bons dans le ticket, ni signature commune, ni scan de bon.
+    *
+    * 3.3.8 : la réponse n'est mémorisée pour la requête qu'une fois les classes de Gestion chargeables. GLPI initialise
+    * les plugins dans l'ordre de leur installation : quand RP passe avant Gestion, plugin_init_rp() appelle déjà cette
+    * fonction (bouton d'accueil : PluginRpUserpref::getEffectiveMode()) alors que PluginGestionHub n'est pas encore
+    * chargeable. La réponse provisoire « actif » restait alors mémorisée pour toute la requête, et le module « Bons de
+    * livraison » coupé n'était pas vu (carte « Signature déportée » de la fenêtre de signature, boutons, scan…).
     */
    function pluginRpGestionUsable(): bool {
       static $ok = null;
-      if ($ok === null) {
-         $ok = Plugin::isPluginActive('gestion')
-            && (!class_exists('PluginGestionHub') || !method_exists('PluginGestionHub', 'moduleOn')
-                || PluginGestionHub::moduleOn('bl'));
+      if ($ok !== null) {
+         return $ok;
       }
-      return $ok;
+      if (!Plugin::isPluginActive('gestion')) {
+         return $ok = false;
+      }
+      if (!class_exists('PluginGestionHub')) {
+         // Gestion pas encore initialisé dans cette requête (ou trop ancien) : même réponse qu'avant, non mémorisée.
+         return true;
+      }
+      return $ok = (!method_exists('PluginGestionHub', 'moduleOn') || PluginGestionHub::moduleOn('bl'));
    }
 }
 

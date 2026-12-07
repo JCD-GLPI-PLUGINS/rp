@@ -11,6 +11,55 @@ class PluginRpCri extends CommonDBTM {
       return _n('Rapport / Prise en charge', 'Rapport / Prise en charge', $nb, 'rp');
    }
 
+   /**
+    * Carte « Signature déportée (tablette) » de la fenêtre de signature, 3.3.8 : affichée selon la règle du serveur,
+    * celle des pages du poste de Gestion qu'elle appelle (create_remote_signature.php, request_poll.php) — Gestion
+    * utilisable (actif, module « Bons de livraison » allumé : pluginRpGestionUsable()) et
+    * PluginGestionRemoteSign::canTrigger() (signature déportée allumée, utilisateur dans « Utilisateurs GLPI autorisés
+    * à déclencher »). Gestion plus ancien, sans canTrigger() : même règle, lue ici (gestionRemoteLegacyRule()).
+    * Avant, showForm() déclarait une fonction isCurrentUserAuthorized() : deux rendus dans la même requête (ou
+    * Gestion + RP) donnaient « Cannot redeclare ».
+    */
+   private static function canShowGestionRemoteCard(): bool {
+      if (!pluginRpGestionUsable()) {
+         return false;
+      }
+      try {
+         if (method_exists('PluginGestionRemoteSign', 'canTrigger')) {
+            return PluginGestionRemoteSign::canTrigger();
+         }
+         return self::gestionRemoteLegacyRule();
+      } catch (\Throwable $e) {
+         return false;
+      }
+   }
+
+   /**
+    * Repli pour un Gestion plus ancien, sans PluginGestionRemoteSign::canTrigger() (3.3.8) : signature déportée
+    * allumée (RemoteSignatureOn = 1) et utilisateur de la session dans RemoteSignatureUsers (liste JSON d'entiers ou de
+    * chaînes de chiffres), lus dans les réglages de Gestion.
+    */
+   private static function gestionRemoteLegacyRule(): bool {
+      if (!class_exists('PluginGestionConfig')) {
+         return false;
+      }
+      $config = PluginGestionConfig::getInstance();
+      if ((int)($config->fields['RemoteSignatureOn'] ?? 0) !== 1) {
+         return false;
+      }
+      $uid  = (int)Session::getLoginUserID();
+      $list = json_decode((string)($config->fields['RemoteSignatureUsers'] ?? ''), true);
+      if ($uid <= 0 || !is_array($list)) {
+         return false;
+      }
+      foreach ($list as $id) {
+         if ((is_int($id) || (is_string($id) && ctype_digit($id))) && (int)$id === $uid) {
+            return true;
+         }
+      }
+      return false;
+   }
+
    public function getEntityGroupFromEntityId($entityId, $config1, $config2) {
       global $DB;
    
@@ -788,7 +837,7 @@ class PluginRpCri extends CommonDBTM {
 
 
             // === SUIVIS ===
-            $querysuivi = "SELECT glpi_itilfollowups.id, content, date, name, is_private FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE items_id = $ID $is_private";
+            $querysuivi = "SELECT glpi_itilfollowups.id, content, date, name, is_private FROM glpi_itilfollowups INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id WHERE glpi_itilfollowups.itemtype = 'Ticket' AND glpi_itilfollowups.items_id = $ID $is_private";
             $resultsuivi = $DB->doQuery($querysuivi);
             $numbersuivi = $DB->numrows($resultsuivi);
             
@@ -953,15 +1002,17 @@ class PluginRpCri extends CommonDBTM {
             
          echo '</div>';
 
-         if (Plugin::isPluginActive("gestion")) {
-            // Fonction pour vérifier les utilisateurs autorisés
-            function isCurrentUserAuthorized($authorized_users_string) {
-               $current_user_id = $_SESSION['glpiID'];
-               $authorized_users = json_decode($authorized_users_string, true);
-               
-               return is_array($authorized_users) && in_array($current_user_id, $authorized_users);
-            }
-
+         /*
+          * 3.3.8 : bloc Gestion (racine window.GLPI_PLUG_RP, scripts_gestion.js, carte « Signature déportée »)
+          * seulement si Gestion est utilisable — pluginRpGestionUsable() : actif ET module « Bons de livraison »
+          * allumé —, et non plus dès que Gestion est actif. Module coupé, Gestion ne charge plus ce script (setup.php) ;
+          * la fenêtre RP le chargeait encore, et il lançait à l'ouverture d'un ticket un appel à auto_associate_bl.php,
+          * refusé (403) et sans effet. Ce qu'il apporte ici (bouton et relève de la carte tablette ; bascule
+          * « Rapport / Rapport + BL », gestion_switchCombinedMode) n'est rendu que si Gestion est utilisable
+          * (canShowGestionRemoteCard(), PluginRpTicketActions::getSignableBl()) ; le tracé de la signature est celui
+          * de RP (scripts_rp.js). Module coupé, la fenêtre est donc celle de RP sans Gestion.
+          */
+         if (pluginRpGestionUsable()) {
             // Inclure les fichiers JS pour signature déportée
             //echo '<script>const GLPI_PLUG_RP = "'.PLUGIN_GESTION_WEBDIR.'";</script>';
             echo '<script>
@@ -980,17 +1031,8 @@ class PluginRpCri extends CommonDBTM {
                . (defined('PLUGIN_GESTION_ASSETS_REV') ? PLUGIN_GESTION_ASSETS_REV : '1')
                . '&v=' . (defined('PLUGIN_GESTION_VERSION') ? PLUGIN_GESTION_VERSION : '1') . '" defer></script>';
 
-            // Vérifier si la signature déportée est activée
-            try {
-               $config_gestion = PluginGestionConfig::getInstance();
-               $remote_signature_enabled = $config_gestion->fields['RemoteSignatureOn'] == 1;
-               $user_authorized = isCurrentUserAuthorized($config_gestion->fields['RemoteSignatureUsers']);
-            } catch (Exception $e) {
-               $remote_signature_enabled = false;
-               $user_authorized = false;
-            }
-
-            if ($remote_signature_enabled && $user_authorized) {                 
+            // Carte « Signature déportée » : règle du serveur de Gestion (3.3.8), voir canShowGestionRemoteCard()
+            if (self::canShowGestionRemoteCard()) {
                // === CARTE SIGNATURE DÉPORTÉE (tablette) ===
                
                // v1.7.0+ : identification par serial (nouvelle table glpi_plugin_gestion_devices)

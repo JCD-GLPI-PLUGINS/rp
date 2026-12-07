@@ -14,9 +14,9 @@ ou le bandeau **Étape suivante**. Sur le téléphone : le bouton flottant du ti
 [Sur le téléphone](telephone.md)).
 
 {: .note }
-> Avec le plugin **Gestion**, quand le ticket a des **bons de livraison** à faire signer, le bouton ouvre la fenêtre
-> de Gestion : le client signe le rapport **et** les bons en une seule fois, sur un seul PDF. Cette fenêtre est
-> décrite dans la documentation de Gestion, page *Faire signer un bon*.
+> Avec le plugin **Gestion** (module *Bons de livraison* allumé), quand le ticket a des **bons de livraison** à
+> faire signer, le bouton ouvre la fenêtre de Gestion : le client signe le rapport **et** les bons en une seule fois,
+> sur un seul PDF. Cette fenêtre est décrite dans la documentation de Gestion, page *Faire signer un bon*.
 
 ## 1. Choisir ce qui figure dans le rapport
 

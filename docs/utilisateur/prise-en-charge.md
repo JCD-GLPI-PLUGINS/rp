@@ -58,8 +58,11 @@ déjà donné ces informations.
 2. Le client signe dans le cadre, au doigt ou à la souris. **Agrandir** ouvre le cadre en grand, plus confortable sur
    un téléphone ; **Supprimer la signature** efface le tracé pour recommencer.
 3. Ou bien faites signer sur une **tablette** du comptoir : choisissez-la dans **Signature déportée (tablette)** puis
-   **Demander la signature** ; la signature revient toute seule dans la fenêtre. Ce bloc n'apparaît que si le plugin
-   **Gestion** est installé et que des tablettes y sont déclarées.
+   **Demander la signature** ; la signature revient toute seule dans la fenêtre. Ce bloc n'apparaît qu'avec le plugin
+   **Gestion**, son module *Bons de livraison* allumé et la signature déportée activée, et seulement pour les
+   utilisateurs que Gestion autorise à la déclencher. Sans tablette active, il l'indique. Si la demande est refusée,
+   la ligne à côté du bouton en donne la raison (Gestion 1.8.9 et plus), par exemple « Ticket introuvable ou non
+   accessible ».
 4. **Mail client** : cochez **Envoyer le PDF par email** et choisissez l'adresse pour que le client reçoive sa fiche.
 5. Cliquez sur **Signature du PDF**.
 

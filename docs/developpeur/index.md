@@ -31,7 +31,10 @@ chaque version.
 - Les **droits** passent par `PluginRpAccess::canUse()` : droit de profil, corrigé par les règles individuelles
   (*Autoriser* / *Refuser*), jamais appliquées à un super-administrateur.
 - Avec le plugin **Gestion**, le rapport et les bons de livraison se signent ensemble ; chaque plugin fonctionne seul
-  et n'interroge les tables de l'autre que si elles existent.
+  et n'interroge les tables de l'autre que si elles existent. `pluginRpGestionUsable()` (`setup.php`) dit si Gestion
+  est utilisable : actif, module *Bons de livraison* allumé. Sa réponse n'est retenue pour la requête qu'une fois les
+  classes de Gestion chargeables : GLPI initialise les plugins dans l'ordre de leur installation, et RP peut passer
+  avant Gestion (3.3.8).
 - L'**accueil** (`front/index.php`, `PluginRpHub`) ouvre l'entrée du menu : compteurs, puis une carte par module
   (*Rapports*, *Rapports à générer*, *Signature à distance*), selon les droits et les interrupteurs.
 - **Rapports à générer** : deux listes natives sur des vues SQL ; la génération et la signature à distance en masse
@@ -44,7 +47,7 @@ chaque version.
 | Branche | GLPI | Version | Particularités |
 |---|---|---|---|
 | `GLPI_11` | 11.0.x | 3.3.x | Branche par défaut ; ce site est publié depuis son dossier `docs/`. Jetons CSRF (`ajax/csrf.php`, en-tête `X-Glpi-Csrf-Token` pour le rejeu hors ligne et les appels de *Rapports à générer*) ; API de GLPI v2.2 (`/api.php/v2.2/token`). |
-| `GLPI_12` | 12.0.x | 3.4.x | Propriétés typées (`static string $rightname`…) ; pas de jeton CSRF (contrôle `Sec-Fetch-Site` / `Origin`), `ajax/csrf.php` supprimé ; API retirées par GLPI 12 remplacées (`Plugin::getWebDir()`, `Html::entities_deep()`, `Toolbox::sendFile()`, `Sanitizer`…) ; API v3 (`/api.php/v3.0/token`), session temporaire pour `ticket_prepare` ; taille des documents renseignée. |
+| `GLPI_12` | 12.0.x | 3.3.x | Propriétés typées (`static string $rightname`…) ; pas de jeton CSRF (contrôle `Sec-Fetch-Site` / `Origin`), `ajax/csrf.php` supprimé ; API retirées par GLPI 12 remplacées (`Plugin::getWebDir()`, `Html::entities_deep()`, `Toolbox::sendFile()`, `Sanitizer`…) ; API v3 (`/api.php/v3.0/token`), session temporaire pour `ticket_prepare` ; taille des documents renseignée. |
 
 Toute correction se fait sur les **deux** branches. La révision des fichiers JS/CSS (`PLUGIN_RP_ASSETS_REV` dans
 `setup.php`) est montée à chaque modification d'un fichier de `public/js` ou `public/css` : elle force les navigateurs à

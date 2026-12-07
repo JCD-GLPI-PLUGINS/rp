@@ -146,7 +146,7 @@ function rp_prepare_fetch_followups(DBmysql $DB, int $ticket_id, bool $public_on
                         FROM `glpi_itilfollowups` f
                         LEFT JOIN `glpi_users` u ON u.id = f.users_id
                         WHERE f.items_id = $ticket_id
-                          AND (f.itemtype = 'Ticket' OR f.itemtype IS NULL OR f.itemtype = '')
+                          AND f.itemtype = 'Ticket'
                           $extra
                         ORDER BY f.date ASC, f.id ASC");
    if (!$res) {

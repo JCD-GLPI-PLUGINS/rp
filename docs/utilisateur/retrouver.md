@@ -20,7 +20,7 @@ Un clic sur un compteur filtre la liste. La vignette
 [Faire signer à distance](signature-a-distance.md)). Les compteurs
 **Ateliers sans rapport d'intervention** et **… dont plus de 7 jours** montrent le matériel réparé dont la remise au
 client n'a pas encore été signée : à relancer. Ces deux compteurs ne s'affichent qu'avec le droit *Supervision des
-rapports en attente* (ou le droit de configurer le plugin).
+rapports en attente* (ou le droit *Configuration* de GLPI en *Mettre à jour*).
 
 Dessous, la liste est le moteur de recherche habituel de GLPI : filtres (entité, type de rapport, ticket, date,
 signataire…), tri par colonne, colonnes au choix, export. Chaque ligne donne le ticket, le signataire, le fichier, et

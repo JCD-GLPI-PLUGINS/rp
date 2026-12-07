@@ -15,7 +15,7 @@ nav_order: 2
 | Ligne | Lecture | Mettre à jour | Créer | Purger |
 |---|---|---|---|---|
 | **Export massif Rapport PDF (action massive)** | | | Action **Rapport PDF** de la liste des tickets | |
-| **Configuration du plugin** | | Ouvrir et modifier la configuration | | |
+| **Configuration du plugin** | | Sans effet : la configuration demande le droit *Configuration* de GLPI (*Mettre à jour*) | | |
 | **Fiche de prise en charge** | Voir la carte et ses documents | Régénérer (plusieurs fiches) | Générer une fiche | Supprimer définitivement (PDF et ligne) |
 | **Rapport d'intervention** | idem | idem | idem | idem |
 | **Rapport hotline** | idem | idem | idem | idem |
@@ -31,8 +31,18 @@ nav_order: 2
 
 Sous la grille, l'écran rappelle le sens de chaque case.
 
+L'onglet **Signatures (rapports)** du ticket s'affiche avec *Lecture* ou *Créer* sur au moins une des quatre lignes de
+document (fiche, rapport d'intervention, rapport hotline, rapport d'atelier), par le profil ou par un accès
+individuel. Sans ce droit, l'onglet reste vide, même ouvert par son adresse : un client en interface simplifiée n'y lit
+ni les rapports ni les demandes de signature en attente.
+
 **Supervision des rapports en attente** est fermée par défaut, même pour le profil qui installe : elle montre les
-ateliers de toutes les entités visibles. Le droit de configurer le plugin l'ouvre aussi.
+ateliers de toutes les entités visibles. Le droit *Configuration* de GLPI (*Mettre à jour*) l'ouvre aussi.
+
+Un profil d'interface simplifiée (Self-Service) ne reçoit aucun droit RP par défaut, même quand on ouvre son onglet
+pour la première fois : les rapports lui parviennent par mail ou par les documents du ticket. Si une ancienne
+version a coché *Configuration du plugin* pour ce profil, décochez-la : ce droit n'ouvre rien, mais il n'a rien
+à y faire.
 
 **Signature à distance** est donnée d'office, à sa création, aux profils qui créent déjà des rapports
 d'intervention ou des rapports hotline (Lecture, Créer, Mettre à jour) : décochez-la pour les profils qui ne doivent
@@ -73,7 +83,7 @@ l'enregistrement du profil ne les touche pas. Rallumé, le module retrouve les d
 | Technicien d'atelier | Comme le technicien, plus **Rapport d'atelier** : Lecture + Créer |
 | Hotline | Rapport hotline : Lecture + Créer ; Liste des rapports : Lecture ; Rapports à générer : Lecture + Créer ; Signature à distance : Créer |
 | Responsable | Liste des rapports ; Rapports à générer : Lecture ; Supervision des rapports en attente ; Export massif ; Signature à distance : Lecture, Mettre à jour, Purger |
-| Administrateur | Tout, dont Configuration du plugin et les droits Purger |
+| Administrateur | Tout, dont les droits Purger ; pour configurer le plugin, le droit *Configuration* de GLPI (*Mettre à jour*) |
 
 ## Accès individuels par utilisateur
 

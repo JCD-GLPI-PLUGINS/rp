@@ -1,5 +1,71 @@
 # Journal des changements
 
+## 3.3.8 — 2026-12-07
+
+**Mise à jour** : correctifs de sécurité, aucune modification de la base. Après la copie des fichiers, cliquer
+« Mettre à jour » puis « Activer » dans *Configuration › Plugins* (GLPI le propose, car le numéro change), puis
+réactiver RP Auto si GLPI l'a désactivé. À la main, une fois : décocher *Configuration du plugin* dans les profils
+d'interface simplifiée (voir la dernière puce). Avec Gestion 1.8.9, vérifier aussi, avant de déployer, le profil du
+compte de l'application tablette : pour signer le rapport et les bons ensemble, il lui faut dans Gestion
+*Documents à signer → Signer* et l'accès au bon (ticket lisible, ou entité du bon) : voir *Avec Gestion 1.8.9*.
+
+- **Onglet « Signatures (rapports) »** : son contenu vérifie de nouveau le droit de l'onglet (*Lecture* ou *Créer* sur
+  la fiche, le rapport d'intervention, le rapport hotline ou le rapport d'atelier). Un compte sans ce droit, par
+  exemple un client en interface simplifiée qui ouvre l'onglet par son adresse, n'y voit plus rien : ni les rapports,
+  ni le bloc **Signature à distance en attente** (adresse du client, documents envoyés). Rien ne change pour les
+  techniciens.
+- **`front/cri.send.php` désactivé** : il répond « accès refusé ». Il laissait tout utilisateur connecté télécharger
+  n'importe quel fichier des plugins rangé dans `files/_plugins`, sans contrôle de droit ni d'entité. Aucun écran ni
+  mail du plugin ne s'en servait : les rapports s'ouvrent toujours par le document GLPI du ticket.
+- **Suivis du rapport** : la fenêtre, le PDF, l'export massif et l'API (`ticket_prepare`, `ticket_generate`) ne
+  prennent plus que les suivis du ticket. Le suivi d'un changement ou d'un problème qui portait le même numéro pouvait
+  apparaître dans le rapport, et la fenêtre pouvait le modifier et le rattacher au ticket.
+- **Bouton Scanner / Rechercher** (accueil, avec le plugin Gestion) : un bon déjà dans GLPI pour un ticket ou un
+  client que vous ne voyez pas n'est plus montré. Avant : à partir de son numéro, son nom, son état (*Signé*, *À
+  signer*), le numéro de son ticket et le bouton vers sa fiche ; maintenant : rien de ce bon. Si vous avez tapé son
+  numéro complet et que rien d'autre n'est trouvé, la fenêtre affiche « Ce BL est déjà enregistré pour un ticket ou
+  un client auquel vous n'avez pas accès. ». Règle de Gestion : son ticket lisible, ou à défaut son entité ; avec un
+  Gestion plus ancien, RP l'applique lui-même.
+- **Avec Gestion 1.8.9** :
+  - API `ticket_sign`, mode `both` (ou `auto` quand le ticket a des bons) : le compte de l'application doit avoir
+    *Documents à signer → Signer* dans Gestion et l'accès au bon (ticket lisible, ou entité du bon). Sinon, refus clair :
+    403 `combined_sign_failed`, la raison dans `message`, rien n'est signé ni généré. Avec Gestion 1.8.8, ni ce
+    droit ni cet accès n'étaient demandés : un compte sans ce droit, ou limité à d'autres entités, signait sans
+    erreur ; il reçoit maintenant ce refus. Vérifiez le profil du compte de l'application tablette avant de déployer.
+  - Le PDF qui réunit le rapport et les bons signés est rangé dans l'entité du ticket, sans récursivité. Il était à
+    la racine, visible de toutes les entités. La mise à jour de Gestion déplace de même les PDF de bons déjà produits.
+  - Carte *Signature déportée (tablette)* : un refus s'affiche en une phrase, par exemple « Ticket introuvable ou non
+    accessible ». Avant : la réponse brute du serveur, « HTTP 403: {"ok":false,…} ».
+- **Carte *Signature déportée (tablette)* de la fenêtre de signature** (plugin Gestion). Avant : RP l'affichait selon
+  ses propres tests ; elle restait visible quand le module *Bons de livraison* de Gestion était coupé, et *Demander la
+  signature* était alors refusé. Maintenant : elle suit la règle de Gestion, celle des pages qu'elle appelle : Gestion
+  utilisable (actif, module *Bons de livraison* allumé), signature déportée activée, et vous parmi les *Utilisateurs
+  GLPI autorisés à déclencher*. Avec un Gestion plus ancien, RP applique lui-même cette règle. La fonction
+  `isCurrentUserAuthorized()`, déclarée à chaque affichage de la fenêtre, est retirée : deux fenêtres dans la même
+  requête (avec celle de Gestion, par exemple) pouvaient donner l'erreur « Cannot redeclare ».
+- **Module *Bons de livraison* de Gestion coupé** : RP ne le voyait pas toujours. Quand GLPI initialise RP avant
+  Gestion (RP installé le premier), la réponse « Gestion utilisable » était retenue avant le chargement de Gestion,
+  pour toute la requête : le bandeau *Étape suivante*, la page mobile, le scanner, les boutons flottants, l'API
+  `ticket_sign` et la carte de la tablette pouvaient encore proposer les bons. Maintenant, RP lit le réglage une fois
+  Gestion chargé.
+- **Fenêtre de signature, module *Bons de livraison* de Gestion coupé** : elle ne charge plus le JavaScript de
+  Gestion. Avant : elle le chargeait dès que Gestion était actif, alors que Gestion lui-même ne le charge plus quand ce
+  module est coupé ; à l'ouverture d'un ticket, ce script lançait un appel à Gestion (`auto_associate_bl.php`), refusé
+  et sans effet. Maintenant : module coupé, la fenêtre est celle de RP sans Gestion. Rien ne change à l'écran : la
+  carte de la tablette et le choix *Rapport + BL* n'y étaient déjà plus.
+- **Droits par défaut d'un profil Self-Service** : à la première ouverture de l'onglet *Rapport / Prise en charge*
+  d'un profil d'interface simplifiée, RP ne coche plus rien. Il cochait d'office *Configuration du plugin*. Les
+  profils d'interface standard (techniciens, administrateurs) reçoivent les mêmes droits qu'avant.
+- **Ouvrir l'onglet RP d'un autre profil** ne change plus vos propres droits pendant votre session.
+- **Mail client : domaines à ne pas proposer** (réglage de la signature à distance, commun à RP et Gestion). Avant :
+  deux domaines y étaient posés d'office à la première mise en service ; maintenant : la liste est vide, à remplir
+  avec vos domaines internes. Un réglage déjà enregistré ne change pas.
+- **À faire une fois, à la main** (la mise à jour ne touche pas aux droits déjà enregistrés) : *Administration ›
+  Profils › Self-Service*, onglet *Rapport / Prise en charge* : décocher *Configuration du plugin*, puis
+  *Sauvegarder*. Faire de même pour chaque autre profil d'interface simplifiée. Laisser les autres cases telles
+  quelles : l'ancienne version ne cochait d'office que celle-ci. C'est du ménage, pas une faille : ce droit
+  n'ouvrait rien à un client, car la configuration du plugin demande le droit *Configuration* de GLPI.
+
 ## 3.3.7 — 2026-11-30
 
 **Mise à jour** : une colonne calculée (`name` des rapports). Après la copie des fichiers, cliquer « Mettre à jour » puis
@@ -174,7 +240,8 @@ Copier les fichiers suffit : aucune modification de base.
   collaient).
 - **Installation neuve** : pied de page vide par défaut ; il recevait l'adresse et le téléphone d'une société.
 - Le lien du plugin (Configuration → Plugins) mène à sa documentation.
-- **Documentation** : https://glpi-jcd.github.io/rp/ (guides utilisateur, administrateur et développeur).
+- **Documentation** (guides utilisateur, administrateur et développeur) :
+  https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/src/branch/GLPI_12/docs/index.md
 - CI : les règles ci-dessus sont vérifiées sur un vrai GLPI (`.github/ci/test_regles.php`).
 
 **Après la mise à jour : cliquer « Mettre à jour » dans Configuration → Plugins.**
@@ -182,14 +249,13 @@ Copier les fichiers suffit : aucune modification de base.
 - Rapport (fiche de prise en charge) : plus d'avertissements « Undefined array key "model" / "idsession" /
   "DataSave" / "DataFormatting" » quand ces champs manquent à l'envoi (API, formulaire plus ancien).
 - Mails texte sans pièce jointe envoyés par la file d'attente de GLPI : plus d'avertissement « Undefined array
-  key "attach_documents_to_notifications_for_anonymous" » quand ce réglage manque dans la base de GLPI (vu en
-  production le 02/11/2026).
+  key "attach_documents_to_notifications_for_anonymous" » quand ce réglage manque dans la base de GLPI.
 - Mise à jour lancée en console (`bin/console plugin:install`) : la version était lue dans la session, absente
   en console, et les migrations ne jouaient pas. Elle est lue désormais dans la constante du plugin (même
   valeur sur le web), comparée avec `version_compare`.
 - Dépôt : workflows modèles retirés (Codacy, CodeQL, Defender, Fortify, SonarCloud, SonarQube, PHPMD,
   rust-clippy) : sans configuration ni secrets, ils échouaient chaque semaine. Remplacés par la CI.
-- CI GitHub : syntaxe sur PHP 8.3 à 8.5, installation réelle dans GLPI 12.0.1, chargement de chaque classe,
+- CI : syntaxe sur PHP 8.3 à 8.5, installation réelle dans GLPI 12.0.1, chargement de chaque classe,
   parcours des pages et de leurs onglets.
 - **Gabarit « Rapport PDF » en double à chaque mise à jour** : un test inversé (`$existeColumn == 'false'`, une
   chaîne) créait un gabarit de plus à chaque mise à jour et remettait la configuration sur le premier, effaçant le

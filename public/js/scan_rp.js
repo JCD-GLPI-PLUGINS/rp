@@ -937,7 +937,7 @@
 
    /**
     * Extrait un numéro de BL ou de ticket d'un texte reconnu par l'OCR.
-    * Les rapports du plugin impriment « TICKET : 55375 », les bons de
+    * Les rapports du plugin impriment « TICKET : 1234 », les bons de
     * livraison « BL208207 ».
     */
    function extractReference(text) {

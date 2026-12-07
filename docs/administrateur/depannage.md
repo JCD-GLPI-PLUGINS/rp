@@ -104,3 +104,9 @@ ce ticket de côté.
 
 Créés par les anciennes mises à jour. Supprimez ceux qui ne servent pas dans **Configuration → Notifications →
 Modèles de notifications**, et vérifiez le gabarit choisi dans *Configuration Mail*.
+
+## L'application tablette reçoit `combined_sign_failed` (403)
+
+La signature du rapport **et** des bons (`ticket_sign`, mode `both` ou `auto`) passe par le plugin Gestion. Le compte
+de l'application doit avoir **Documents à signer → Signer** dans Gestion, et l'accès au ticket ou à l'entité du bon. Le champ
+`message` de la réponse dit lequel manque : corrigez le profil du compte. Voir [API et applications](api.md).

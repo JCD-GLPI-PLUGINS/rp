@@ -494,16 +494,24 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
       return true;
    }
 
+   /**
+    * Droit de l'onglet « Signatures (rapports) » du ticket : l'un des quatre documents, en lecture ou en création.
+    * Un seul endroit pour le nom de l'onglet ET son contenu : ajax/common.tabs.php affiche un onglet forcé par son
+    * adresse sans repasser par getTabNameForItem.
+    */
+   static function canSeeTab(): bool {
+      return PluginRpAccess::canUse('fiche', READ)
+          || PluginRpAccess::canUse('fiche', CREATE)
+          || PluginRpAccess::canUse('rapport_tech', READ)
+          || PluginRpAccess::canUse('rapport_tech', CREATE)
+          || PluginRpAccess::canUse('rapport_hotline', READ)
+          || PluginRpAccess::canUse('rapport_hotline', CREATE)
+          || PluginRpAccess::canUse('preparation', READ)
+          || PluginRpAccess::canUse('preparation', CREATE);
+   }
+
    function getTabNameForItem(CommonGLPI $item, $withtemplate = 0) {
-      if ($item->getType() == 'Ticket'
-          && (PluginRpAccess::canUse('fiche', READ)
-              || PluginRpAccess::canUse('fiche', CREATE)
-              || PluginRpAccess::canUse('rapport_tech', READ)
-              || PluginRpAccess::canUse('rapport_tech', CREATE)
-              || PluginRpAccess::canUse('rapport_hotline', READ)
-              || PluginRpAccess::canUse('rapport_hotline', CREATE)
-              || PluginRpAccess::canUse('preparation', READ)
-              || PluginRpAccess::canUse('preparation', CREATE))) {
+      if ($item->getType() == 'Ticket' && self::canSeeTab()) {
          $nb = self::countForItem($item);
          switch ($item->getType()) {
             case 'Ticket' :
@@ -535,6 +543,10 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
 
    static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0) {
       global $CFG_GLPI, $DB;
+         // Onglet forcé par son adresse (un client sur son propre ticket) : sans le droit de l'onglet, rien ne s'affiche.
+         if (!($item instanceof Ticket) || !self::canSeeTab()) {
+            return false;
+         }
          // Demandes de signature à distance en attente (Relancer, Annuler) : rien s'il n'y en a pas.
          if (class_exists('PluginRpProof')) {
             PluginRpProof::showPendingForTicket((int)$item->getField('id'));

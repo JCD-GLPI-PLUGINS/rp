@@ -64,6 +64,10 @@ Deux boutons ronds flottent en bas à droite de l'écran. On peut les déplacer 
 - **Par mot-clé** : cherche dans le contenu des tickets (titre, description, tâches, suivis), le numéro de série du
   matériel, les bons de livraison et les entités. Pratique pour « où ai-je vu ce numéro de série ? ».
 
+Un bon déjà dans GLPI pour un ticket ou un client que vous ne voyez pas n'est pas montré. Si vous avez tapé son
+numéro complet et que rien d'autre n'est trouvé, la fenêtre affiche « Ce BL est déjà enregistré pour un ticket ou un
+client auquel vous n'avez pas accès. »
+
 ![Le scanner avec un résultat](../images/scanner.png) ![Un bon trouvé dans Sage](../images/scanner_sage.png)
 
 Le bouton **Signatures** d'un ticket reprend l'onglet du ticket en version téléphone :

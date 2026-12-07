@@ -12,7 +12,7 @@ documents déjà produits.
 ![L'onglet d'un ticket](../images/onglet.png)
 
 {: .note }
-L'onglet s'appelait « Rapport / Prise en charge » avant la version 3.4.2 (3.3.4 pour GLPI 11).
+L'onglet s'appelait « Rapport / Prise en charge » avant la version 3.3.4 (numérotée 3.4.2 pour GLPI 12 avant le numéro commun).
 
 ## Une signature à distance en attente
 
