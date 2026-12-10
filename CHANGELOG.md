@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 3.3.9 — 2026-12-10
+
+Les paramètres des rapports, de la signature, de l’envoi et des accès sont présentés dans des cartes. Les modules s’activent avec des cases à cocher.
+
+Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s’il apparaît désactivé.
+
 ## 3.3.8 — 2026-12-07
 
 **Mise à jour** : correctifs de sécurité, aucune modification de la base. Après la copie des fichiers, cliquer

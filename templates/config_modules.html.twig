@@ -1,0 +1,16 @@
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+<div class="card mb-3">
+   <div class="card-header">
+      <h3 class="card-title"><i class="ti ti-toggle-right me-2" aria-hidden="true"></i>{{ __('Activation des modules', 'rp') }}</h3>
+   </div>
+   <div class="card-body">
+      <div class="row">
+         {% for module in modules %}
+            {{ fields.checkboxField(module.name, module.on ? 1 : 0, module.label, {
+               id: module.name, helper: module.helper, additional_attributes: module.attributes,
+            }) }}
+         {% endfor %}
+      </div>
+   </div>
+</div>

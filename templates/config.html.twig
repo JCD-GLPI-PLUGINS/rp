@@ -1,0 +1,237 @@
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+<div class="container-fluid">
+   <form name="form" method="post" action="{{ action }}">
+      {% if csrf_token is defined %}
+         {{ fields.csrfField() }}
+         {{ fields.hiddenField('plugin_rp_csrf_token', csrf_token) }}
+      {% endif %}
+      {{ fields.hiddenField('id', 1) }}
+      {{ modules|raw }}
+
+      {% if signature %}
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-signature me-2" aria-hidden="true"></i>{{ __('Signature à distance', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.numberField('esign_link_days', signature.link_days, __('Validité du lien (jours)', 'rp'), {min: 1, max: 90}) }}
+               {{ fields.numberField('esign_remind_count', signature.remind_count, __('Nombre de relances automatiques', 'rp'), {min: 0, max: 10, helper: '0 = aucune relance.'}) }}
+               {{ fields.numberField('esign_remind_every', signature.remind_every, __('Relance tous les (jours)', 'rp'), {min: 1, max: 30}) }}
+               {{ fields.textField('esign_mail_exclude', signature.mail_exclude, __('Domaines à ne pas proposer dans le mail client', 'rp'), {
+                  helper: 'Séparez les domaines par une virgule. Une adresse peut toujours être saisie librement.',
+                  additional_attributes: {placeholder: 'exemple.fr, autre-domaine.fr'},
+               }) }}
+               {% set notify_options = {display_emptychoice: 1, emptylabel: "Modèle d’origine du plugin", entity_restrict: 0} %}
+               {{ fields.dropdownField('NotificationTemplate', 'esign_tpl_request', signature.tpl_request, __('Mail de demande de signature', 'rp'), notify_options|merge({
+                  helper: '##signature.lien##, ##signature.documents##, ##signature.technicien##, ##signature.destinataire##, ##signature.validite##, ##signature.rappel##, ##ticket.id##, ##ticket.title##.',
+               })) }}
+               {{ fields.dropdownField('NotificationTemplate', 'esign_tpl_code', signature.tpl_code, __('Mail du code de validation', 'rp'), notify_options|merge({
+                  helper: '##signature.code##, ##signature.duree##, ##signature.documents##, ##ticket.id##, ##ticket.title##.',
+               })) }}
+            </div>
+            <div class="alert alert-info mb-0">{{ __('Réglages communs avec le plugin Gestion.', 'rp') }}</div>
+         </div>
+      </div>
+      {% endif %}
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-mail me-2" aria-hidden="true"></i>{{ __('Configuration Mail', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.dropdownField('NotificationTemplate', 'gabarit', current.gabarit, __('Modèle de notification', 'rp'), {
+                  display_emptychoice: 1, emptylabel: '-----', entity_restrict: 0,
+               }) }}
+            </div>
+            <details class="mt-2">
+               <summary>{{ __('Balises prises en charge', 'rp') }}</summary>
+               <div class="table-responsive mt-2">
+                  <table class="table table-sm mb-0"><tbody>
+                     {% for tag, label in tags %}
+                        <tr><td><code>{{ tag }}</code></td><td>{{ label }}</td></tr>
+                     {% endfor %}
+                  </tbody></table>
+               </div>
+            </details>
+         </div>
+      </div>
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-settings me-2" aria-hidden="true"></i>{{ __('Options', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.checkboxField('time', current.time ?? 0, __('Affichage du temps de trajet dans les rapports technicien', 'rp')) }}
+               {{ fields.checkboxField('time_hotl', current.time_hotl ?? 0, __('Affichage du temps de trajet supérieur à 0 dans les rapports hotline', 'rp')) }}
+               {{ fields.checkboxField('multi_doc', current.multi_doc ?? 0, __('Enregistrement de plusieurs rapports', 'rp'), {
+                  helper: 'Décoché, chaque nouveau rapport remplace le dernier généré.',
+               }) }}
+               {% if current.multi_doc == 1 %}
+                  {{ fields.numberField('multi_display', current.multi_display, __('Nombre de rapports affichés', 'rp'), {min: 1, max: 20}) }}
+               {% endif %}
+            </div>
+            <div class="alert alert-info mb-0">{{ __('Le temps de trajet nécessite le plugin RT.', 'rp') }}</div>
+         </div>
+      </div>
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-file-type-pdf me-2" aria-hidden="true"></i>{{ __('Options de génération du PDF', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.checkboxField('DisplayPdfEnd', current.DisplayPdfEnd ?? 1, __('Affichage du PDF après signature', 'rp'), {
+                  helper: 'Ouvre le rapport dans un nouvel onglet après la signature.',
+               }) }}
+               {{ fields.checkboxField('ImgTasks', current.ImgTasks ?? 0, __('Les images des tâches sont cochées par défaut', 'rp')) }}
+               {{ fields.checkboxField('ImgSuivis', current.ImgSuivis ?? 0, __('Les images des suivis sont cochées par défaut', 'rp')) }}
+               {{ fields.checkboxField('date', current.date ?? 0, __('Désactiver la date de création dans l’en-tête du PDF', 'rp')) }}
+               {{ fields.checkboxField('use_publictask', current.use_publictask ?? 0, __('Seuls les tâches et suivis publics sont visibles lors de la génération', 'rp')) }}
+               {{ fields.checkboxField('choice', current.choice ?? 0, __('Permettre la sélection des tâches et suivis avant la génération', 'rp')) }}
+               {{ fields.checkboxField('update_task_on_generate', current.update_task_on_generate ?? 0, __('Mettre à jour les tâches, suivis et description modifiés lors de la génération', 'rp')) }}
+               {% if current.choice == 1 %}
+                  {{ fields.checkboxField('check_public_task', current.check_public_task, __('Les tâches publiques sont cochées par défaut', 'rp')) }}
+                  {{ fields.checkboxField('check_public_suivi', current.check_public_suivi, __('Les suivis publics sont cochés par défaut', 'rp')) }}
+                  {% if current.use_publictask == 0 %}
+                     {{ fields.checkboxField('check_private_task', current.check_private_task, __('Les tâches privées sont cochées par défaut', 'rp')) }}
+                     {{ fields.checkboxField('check_private_suivi', current.check_private_suivi, __('Les suivis privés sont cochés par défaut', 'rp')) }}
+                  {% endif %}
+               {% endif %}
+            </div>
+         </div>
+      </div>
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-files me-2" aria-hidden="true"></i>{{ __('Options de génération du PDF par action massive', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.checkboxField('use_publictask_massaction', current.use_publictask_massaction ?? 0, __('Seuls les tâches et suivis publics sont visibles dans les PDF générés par action massive', 'rp')) }}
+            </div>
+         </div>
+      </div>
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-pencil me-2" aria-hidden="true"></i>{{ __('Options de signature', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.checkboxField('sign_rp_charge', current.sign_rp_charge ?? 0, __('Signature sur la prise en charge', 'rp')) }}
+               {{ fields.checkboxField('sign_rp_tech', current.sign_rp_tech ?? 0, __('Signature sur le rapport technicien', 'rp')) }}
+               {{ fields.checkboxField('sign_rp_hotl', current.sign_rp_hotl ?? 0, __('Signature sur le rapport hotline', 'rp')) }}
+               {% if current.sign_rp_prep is defined %}
+                  {{ fields.checkboxField('sign_rp_prep', current.sign_rp_prep, __('Signature du technicien sur le rapport d’atelier', 'rp')) }}
+               {% endif %}
+            </div>
+         </div>
+      </div>
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-users me-2" aria-hidden="true"></i>{{ __('Accès individuels par utilisateur', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.hiddenField('rp_access_save', 1) }}
+               {% for feature, entry in access_rules %}
+                  {{ fields.dropdownArrayField('rp_access_mode_' ~ feature, entry.mode, access_modes, entry.label, {
+                     helper: 'Autoriser ou refuser les utilisateurs choisis. Les super-administrateurs gardent les droits du profil.',
+                  }) }}
+                  {% set user_rand = random() %}
+                  {% set user_name = 'rp_access_users_' ~ feature %}
+                  {% set user_control %}
+                     {% do call('Dropdown::show', ['User', {name: user_name ~ '[]', value: entry.users, multiple: true, width: '100%', rand: user_rand}]) %}
+                  {% endset %}
+                  {{ fields.field(user_name, user_control, __('Utilisateurs concernés', 'rp'), {id: 'dropdown_' ~ user_name ~ '__' ~ user_rand}) }}
+               {% endfor %}
+            </div>
+         </div>
+      </div>
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-send me-2" aria-hidden="true"></i>{{ __('Options d’envoi par mail', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.checkboxField('email', current.email ?? 0, __('Possibilité d’envoyer le PDF par e-mail', 'rp')) }}
+            </div>
+         </div>
+      </div>
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-heading me-2" aria-hidden="true"></i>{{ __('Titre des rapports', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.dropdownArrayField('potitle', current.potitle, {0: 'Droite', 1: 'Centre'}, __('Positionnement du titre', 'rp')) }}
+               {% for name, label in {titel_pc: 'Prise en charge', titel_rt: 'Rapport technicien', titel_rh: 'Rapport hotline', titel_prep: 'Rapport d’atelier'} %}
+                  {% if current[name] is defined %}
+                     {{ fields.textField(name, current[name], label, {maxlength: 25}) }}
+                  {% endif %}
+               {% endfor %}
+            </div>
+         </div>
+      </div>
+
+      {% if current.groups_id_livraison is defined %}
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-truck me-2" aria-hidden="true"></i>{{ __('Livraison', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.dropdownField('Group', 'groups_id_livraison', current.groups_id_livraison, __('Groupe de livraison', 'rp'), {
+                  display_emptychoice: true, emptylabel: '-----', condition: {is_assign: 1},
+                  helper: 'Ce groupe reçoit les tâches de livraison créées depuis le rapport d’atelier.',
+               }) }}
+            </div>
+         </div>
+      </div>
+      {% endif %}
+
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-photo me-2" aria-hidden="true"></i>{{ __('Positionnement logo', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {% for name, label in {margin_left: 'Marge à gauche du logo (mm)', margin_top: 'Marge au-dessus du logo (mm)', cut: 'Taille du logo (mm)'} %}
+                  {{ fields.numberField(name, current[name], label, {min: 1, max: 60}) }}
+               {% endfor %}
+            </div>
+         </div>
+      </div>
+
+      {% if api_hl or api_legacy %}
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-code me-2" aria-hidden="true"></i>{{ __('API application tierce', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+
+            </div>
+            <div class="alert alert-info mb-0 d-flex flex-wrap gap-2 align-items-center">
+               {% if api_hl %}<span>{{ api_label }}</span>{% endif %}
+               {% if api_legacy %}<span>{{ __('API legacy active', 'rp') }}</span>{% endif %}
+               <a class="btn btn-outline-secondary btn-sm ms-auto" href="{{ api_docs }}" target="_blank" rel="noopener">{{ __('Voir doc API', 'rp') }}</a>
+            </div>
+         </div>
+      </div>
+      {% endif %}
+
+      <div class="d-flex flex-row-reverse gap-2 mb-3">
+         <button type="submit" name="update" value="1" class="btn btn-primary">
+            <i class="ti ti-device-floppy" aria-hidden="true"></i><span>{{ _x('button', 'Save') }}</span>
+         </button>
+      </div>
+   </form>
+</div>
