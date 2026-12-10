@@ -361,24 +361,18 @@ class PluginRpHub {
    /** Carte « Activation des modules » de la configuration du plugin : un interrupteur par module. */
    static function showConfig(): void {
       $pending = (self::moduleOn('remote') && class_exists('PluginRpProof')) ? PluginRpProof::pendingTotal() : 0;
-      echo "<div class='card mb-3 rp-config-card'>"
-         . "<div class='card-header rp-config-card-header bg-blue-lt'><h3 class='card-title text-blue mb-0'>"
-         . htmlescape(__('Activation des modules', 'rp')) . '</h3></div>'
-         . "<div class='card-body'><p class='text-muted mb-3'>"
-         . htmlescape(__("Allumez seulement ce que vous utilisez. Un module coupé disparaît partout (menu, accueil, pages, boutons, tâches) et ses lignes de droits sont grisées dans les profils ; ses données restent.", 'rp'))
-         . "</p><div class='row g-3'>";
+      $modules = [];
       foreach (self::MODULES as $key) {
-         $id    = 'rp_module_' . $key;
-         $on    = self::moduleOn($key);
-         $extra = $key === 'remote' ? " data-pending='" . (int)$pending . "' data-was-on='" . ($on ? 1 : 0) . "'" : '';
-         echo "<div class='col-md-4'><div class='form-check form-switch'>"
-            . "<input type='hidden' name='" . $id . "' value='0'>"
-            . "<input type='checkbox' class='form-check-input' id='" . $id . "' name='" . $id . "' value='1'" . ($on ? ' checked' : '') . $extra . '>'
-            . "<label class='form-check-label' for='" . $id . "'>" . htmlescape(self::moduleLabel($key))
-            . " <i class='fa-solid fa-circle-info text-secondary ms-1' data-bs-toggle='tooltip' data-bs-placement='top' title=\"" . htmlescape(self::moduleHelp($key)) . "\"></i>"
-            . '</label></div></div>';
+         $on = self::moduleOn($key);
+         $modules[] = [
+            'name' => 'rp_module_' . $key,
+            'on' => $on,
+            'label' => self::moduleLabel($key),
+            'helper' => self::moduleHelp($key),
+            'attributes' => $key === 'remote' ? ['data-pending' => (int)$pending, 'data-was-on' => (int)$on] : [],
+         ];
       }
-      echo '</div></div></div>';
+      \Glpi\Application\View\TemplateRenderer::getInstance()->display('@rp/config_modules.html.twig', ['modules' => $modules]);
       // Couper la signature à distance annule les demandes en attente : confirmation, avec leur nombre.
       $question = __("%d demande(s) de signature à distance attendent la réponse du client. Couper le module les annule : le lien envoyé au client ne fonctionnera plus. Continuer ?", 'rp');
       echo "<script>

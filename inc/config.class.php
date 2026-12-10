@@ -23,465 +23,78 @@ class PluginRpConfig extends CommonDBTM {
       $api_sign_endpoint = $api_rootdoc . '/plugins/rp/api/ticket_sign.php';
       $api_token_endpoint = $api_rootdoc . '/api.php/v2.2/token';
       $api_legacy_init_session_endpoint = $api_rootdoc . '/api.php/v1/initSession';
-      echo "<form name='form' method='post' action='" .
-           Toolbox::getItemTypeFormURL('PluginRpConfig') . "'>";
-      echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
-      echo Html::hidden('plugin_rp_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
-
-      $openCard = static function (string $title, string $subtitle = ''): void {
-         echo "<div class='card mb-3 rp-config-card'>";
-         echo "<div class='card-header rp-config-card-header bg-blue-lt'><h3 class='card-title text-blue mb-0'>" . $title . "</h3></div>";
-         echo "<div class='card-body'>";
-         if ($subtitle !== '') {
-            echo "<div class='text-muted mb-2'>" . $subtitle . "</div>";
-         }
-         echo "<div class='table-responsive'><table class='table table-sm align-middle mb-0'>";
-      };
-      $closeCard = static function (): void {
-         echo "</table></div></div></div>";
-      };
-
-      // Activation des modules : « Rapports », « Rapports à générer », « Signature à distance ».
+      ob_start();
       if (class_exists('PluginRpHub')) {
          PluginRpHub::showConfig();
       }
+      $modules = ob_get_clean();
 
-      // Signature à distance : délais, relances et modèles de mail (réglages communs avec le plugin Gestion).
-      if (class_exists('PluginRpProof') && PluginRpProof::ready()) {
-         $openCard(__('Signature à distance', 'rp'), htmlescape(__("Réglages communs avec le plugin Gestion. Le module s'allume ou se coupe dans « Activation des modules ».", 'rp')));
-         PluginRpProof::showConfig('table');
-         $closeCard();
+      $signature = class_exists('PluginRpProof') && PluginRpProof::ready() ? [
+         'link_days' => PluginRpProof::linkDays(),
+         'remind_count' => PluginRpProof::remindCount(),
+         'remind_every' => PluginRpProof::remindEvery(),
+         'mail_exclude' => (string)PluginRpProof::cfg('mail_exclude'),
+         'tpl_request' => (int)PluginRpProof::cfg('tpl_request'),
+         'tpl_code' => (int)PluginRpProof::cfg('tpl_code'),
+      ] : null;
+
+      if ($this->fields['multi_doc'] == 1) {
+         if ($this->fields['multi_display'] == 0) {
+            $DB->doQuery("UPDATE glpi_plugin_rp_configs SET multi_display = 5 WHERE id = 1");
+            $this->fields['multi_display'] = 5;
+         }
+      } else {
+         $DB->doQuery("UPDATE glpi_plugin_rp_configs SET multi_display = 0 WHERE id = 1");
       }
 
-      $openCard(__('Configuration Mail', 'rp'));
-         echo "<tr class='tab_bg_1'>";
-         echo "<td> Gabarit : Modèle de notifications </td>";
-         echo "<td>";
+      if ($this->fields['choice'] != 1) {
+         $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_public_task = 0, check_private_task = 0 WHERE id = 1");
+         $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_public_suivi = 0, check_private_suivi = 0 WHERE id = 1");
+      } elseif ($this->fields['use_publictask'] != 0) {
+         $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_private_task = 0 WHERE id = 1");
+         $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_private_suivi = 0 WHERE id = 1");
+      }
 
-         //notificationtemplates_id
-         Dropdown::show('NotificationTemplate', [
-            'name' => 'gabarit',
-            'value' => $this->fields["gabarit"],
-            'display_emptychoice' => 1,
-            'specific_tags' => [],
-            'itemtype' => 'NotificationTemplate',
-            'displaywith' => [],
-            'emptylabel' => "-----",
-            'used' => [],
-            'toadd' => [],
-            'entity_restrict' => 0,
-         ]); 
-         echo "</td></tr>";
+      $access_rules = [];
+      foreach (PluginRpAccess::getPerUserFeatures() as $feature => $data) {
+         $rule = PluginRpAccess::getRule($feature) ?? ['mode' => PluginRpAccess::MODE_PROFILE, 'users' => []];
+         $access_rules[$feature] = ['label' => $data['label'], 'mode' => $rule['mode'], 'users' => $rule['users']];
+      }
 
-         // balises prise en charge
-            echo "<tr class='tab_bg_1'><td colspan='2'><button type='button' id='rp-tags-toggle' class='btn btn-link p-0 text-start text-decoration-none fw-bold'><span id='rp-tags-toggle-icon' class='me-1'>&uarr;</span>Balises prises en charge :</button></td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##document.weblink##  </td><td> Document : Lien web (PDF) </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td>  ##ticket.id##  </td><td> ticket : ID </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.url##   </td><td> ticket : URL </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.creationdate##  </td><td> ticket : Date d'ouverture </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.closedate##  </td><td> ticket : Date de clôture </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##task.time##  </td><td> Tâche  : Durée des tâches sélectionnées pour le rapport </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.description##  </td><td> Ticket : Description </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.entity.address##   </td><td> Entité (Adresse) </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.entity##  </td><td> Entité (Nom complet) </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.category##  </td><td> ticket : Catégorie </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.time##  </td><td> ticket : Durée totale </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##ticket.title##  </td><td> ticket : Titre </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td colspan='2'><b>Nouvelles balises :</b></td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##rapport.type.titel##  </td><td> rapport : Type(Titre) </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td>  ##rapport.type##  </td><td> rapport : Type </td></tr>";
-            echo "<tr class='tab_bg_1 rp-tags-row' style='display:none;'><td> ##rapport.date.creation##  </td><td> rapport : date de création du rapport </td></tr>";
-            echo "<tr style='display:none;'><td colspan='2'><script>
-               (function () {
-                  var btn = document.getElementById('rp-tags-toggle');
-                  var icon = document.getElementById('rp-tags-toggle-icon');
-                  var rows = document.querySelectorAll('.rp-tags-row');
-                  if (!btn || !icon || !rows.length) {
-                     return;
-                  }
-
-                  var setExpanded = function (expanded) {
-                     rows.forEach(function (row) {
-                        row.style.display = expanded ? '' : 'none';
-                     });
-                     icon.innerHTML = expanded ? '&darr;' : '&uarr;';
-                     btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-                  };
-
-                  setExpanded(false);
-                  btn.addEventListener('click', function () {
-                     setExpanded(btn.getAttribute('aria-expanded') !== 'true');
-                  });
-               })();
-            </script></td></tr>";
-         // balises prise en charge
-      
-         $closeCard();
-         $openCard(__('Options', 'rp'));
-
-         /*
-          * Le jeton GitHub a disparu des réglages : il servait à annoncer les
-          * mises à jour du plugin, fonction abandonnée. Aucun code ne le lisait
-          * plus. La colonne `token` est conservée en base — la supprimer
-          * demanderait une migration pour aucun gain, et détruirait la valeur
-          * saisie sans possibilité de retour.
-          */
-         echo "<tr class='tab_bg_1 top'><td>" . __('Affichage du temps de trajet dans les rapports technicien', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("time", $this->fields["time"]); // bouton d'affchage du temps de trajet pour les rapports tech
-         echo "</td></tr>";
-         echo "<tr class='tab_bg_1 top'><td>" . __('Affichage du temps de trajet supérieur à 0 dans les rapports hotline', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("time_hotl", $this->fields["time_hotl"]); // bouton d'affchage du temps de trajet pour les rapports hotline
-         echo "</td></tr>";
-            echo "<tr class='tab_bg_1 center'><td colspan='2'><span style=\"font-weight:bold; color:red\">" . __("Attention : L'utilisation du temps de trajet nécessite le plugin « rt ».", 'rp') . "</span></td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __('Enregistrement de plusieurs rapports', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("multi_doc", $this->fields["multi_doc"]); // bouton de possiblité de créé plusieurs rapport
-         echo "</td></tr>";
-         
-         if($this->fields["multi_doc"] == 1){ //si plusieurs rapports = oui alors on laisse la possibilité d'afficher un nombre de rapport voulu sur l'ecran des rapports dans le ticket / max = 20
-            if($this->fields["multi_display"] == 0){
-               $DB->doQuery("UPDATE glpi_plugin_rp_configs SET multi_display = 5 WHERE id = 1"); // update si plusieurs rapports = oui on mais affichage de rapport sur 5 par defaut
-               $this->fields["multi_display"] = 5;
-            }
-               echo "<tr class='tab_bg_1 top'><td>" . __('Nombre(s) de rapport(s) affiché(s)', 'rp') . "</td>";
-               echo "<td>";
-               Dropdown::showNumber("multi_display", ['value' => $this->fields["multi_display"],
-                                                      'min'   => 1,
-                                                      'max'   => 20,
-                                                      'step'  => 1]);
-               echo "</td></tr>";
-         }else{
-            $DB->doQuery("UPDATE glpi_plugin_rp_configs SET multi_display = 0 WHERE id = 1");
-         }
-            echo "<tr class='tab_bg_1 center'><td colspan='2'><span style=\"font-weight:bold; color:red\">" . __("Attention : si vous interdisez l'enregistrement de plusieurs rapports, chaque nouveau rapport remplace le dernier généré.", 'rp') . "</span></td></tr>";
-
-      $closeCard();
-      $openCard(__('Options de génération du PDF', 'rp'));
-
-         /*
-          * Le PDF s'ouvrait systématiquement dans un nouvel onglet, sans que rien
-          * ne permette de s'en passer. La valeur par défaut est donc « Oui » :
-          * les installations existantes ne changent pas de comportement.
-          */
-         echo "<tr class='tab_bg_1 top'><td>" . __('Affichage du PDF après signature', 'rp')
-            . " <i class='ti ti-help text-muted' title=\""
-            . __("Ouvre le rapport produit dans un nouvel onglet une fois la signature validée. Sur « Non », le document est enregistré et envoyé comme d'habitude, mais rien ne s'ouvre : on revient au ticket.", 'rp')
-            . "\"></i></td>";
-         echo "<td>";
-         Dropdown::showYesNo("DisplayPdfEnd", $this->fields["DisplayPdfEnd"] ?? 1);
-         echo "</td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __("Les images des tâches sont cochées par défaut", 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("ImgTasks", $this->fields["ImgTasks"]); // bouton d'affchage des tâches et suivis publics uniquement
-         echo "</td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __("Les images des suivis sont cochées par défaut", 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("ImgSuivis", $this->fields["ImgSuivis"]); // bouton affichage de la sélection des tâches et suivis
-         echo "</td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __("Désactiver la date de création dans l'en-tête du PDF", 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("date", $this->fields["date"]); // bouton d'affchage de la date dans le pdf
-         echo "</td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __('Seuls les tâches et suivis publics sont visibles lors de la génération', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("use_publictask", $this->fields["use_publictask"]); // bouton d'affchage des tâches et suivis publics uniquement
-         echo "</td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __('Permettre la sélection des tâches et suivis avant la génération', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("choice", $this->fields["choice"]); // bouton affichage de la sélection des tâches et suivis
-         echo "</td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __("Mettre à jour les tâches, suivis et description modifiés dans la fenêtre lors de la génération", 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("update_task_on_generate", $this->fields["update_task_on_generate"] ?? 0);
-         echo "</td></tr>";
-
-         //taches 
-         if ($this->fields["choice"] == 1){
-            echo "<tr class='tab_bg_1 top'><td>" . __("Les tâches publiques sont cochées par défaut", 'rp') . "</td>";
-            echo "<td>";
-            Dropdown::showYesNo("check_public_task", $this->fields["check_public_task"]);
-            echo "</td></tr>";
-      
-            if ($this->fields["use_publictask"] == 0){
-               echo "<tr class='tab_bg_1 top'><td>" . __("Les tâches privées sont cochées par défaut", 'rp') . "</td>";
-               echo "<td>";
-               Dropdown::showYesNo("check_private_task", $this->fields["check_private_task"]);
-               echo "</td></tr>";
-               
-            }else{
-               $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_private_task = 0 WHERE id = 1"); // update si tâches et suivis publics visible = non
-            }
-         }else{
-            $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_public_task = 0, check_private_task = 0 WHERE id = 1"); // update si Permettre la sélection des tâches et suivis = non
-         }
-
-         //suivis
-         if ($this->fields["choice"] == 1){
-            echo "<tr class='tab_bg_1 top'><td>" . __("Les suivis publics sont cochés par défaut", 'rp') . "</td>";
-            echo "<td>";
-            Dropdown::showYesNo("check_public_suivi", $this->fields["check_public_suivi"]);
-            echo "</td></tr>";
-      
-            if ($this->fields["use_publictask"] == 0){
-               echo "<tr class='tab_bg_1 top'><td>" . __("Les suivis privés sont cochés par défaut", 'rp') . "</td>";
-               echo "<td>";
-               Dropdown::showYesNo("check_private_suivi", $this->fields["check_private_suivi"]);
-               echo "</td></tr>";
-               
-            }else{
-               $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_private_suivi = 0 WHERE id = 1"); // update si tâches et suivis publics visible = non
-            }
-         }else{
-            $DB->doQuery("UPDATE glpi_plugin_rp_configs SET check_public_suivi = 0, check_private_suivi = 0 WHERE id = 1"); // update si Permettre la sélection des tâches et suivis = non
-         }
-
-      $closeCard();
-      $openCard(__('Options de génération du PDF par action massive', 'rp'));
-
-         echo "<tr class='tab_bg_1 top'><td>" . __('Seuls les tâches et suivis publics sont visibles dans les PDF générés par action massive', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("use_publictask_massaction", $this->fields["use_publictask_massaction"]); // bouton d'affchage des tâches et suivis publics uniquement
-         echo "</td></tr>";
-
-      $closeCard();
-      $openCard(__('Options de signature', 'rp'));
-
-         echo "<tr class='tab_bg_1 top'><td>" . __('Signature sur la prise en charge', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("sign_rp_charge", $this->fields["sign_rp_charge"]); // bouton fonctionnalité affichage ou non de la signature prise en charge
-         echo "</td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __('Signature sur le rapport technicien', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("sign_rp_tech", $this->fields["sign_rp_tech"]); // bouton fonctionnalité affichage ou non de la signature tech
-         echo "</td></tr>";
-
-         echo "<tr class='tab_bg_1 top'><td>" . __('Signature sur le rapport hotline', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showYesNo("sign_rp_hotl", $this->fields["sign_rp_hotl"]); // bouton fonctionnalité affichage ou non de la signature hotline
-         echo "</td></tr>";
-
-         if (array_key_exists('sign_rp_prep', $this->fields)) {
-            echo "<tr class='tab_bg_1 top'><td>" . __("Signature du technicien sur le rapport d'atelier", 'rp') . "</td>";
-            echo "<td>";
-            Dropdown::showYesNo("sign_rp_prep", $this->fields["sign_rp_prep"]); // signature technicien atelier sur le rapport de préparation
-            echo "</td></tr>";
-         }
-
-      $closeCard();
-      $openCard(
-         __("Accès individuels par utilisateur", 'rp'),
-         /*
-          * « Autoriser » AJOUTE, « Refuser » RETIRE ; aucun des deux ne touche
-          * aux utilisateurs non listés. Droit fermé dans le profil + « Autoriser »
-          * = seuls les listés ont accès.
-          */
-         "<p class='mb-1'>"
-         . __("Par défaut, l'accès suit le profil GLPI. Une règle ne concerne que les utilisateurs listés.", 'rp')
-         . "</p>"
-         . "<ul class='mb-1'>"
-         . "<li><b>" . __('Autoriser', 'rp') . "</b> " . __("ajoute : les listés ont accès même sans le droit de profil.", 'rp') . "</li>"
-         . "<li><b>" . __('Refuser', 'rp') . "</b> " . __("retire : les listés perdent l'accès même avec le droit de profil.", 'rp') . "</li>"
-         . "</ul>"
-         . "<p class='mb-1'>"
-         . __("Droit fermé dans le profil + « Autoriser » = seuls les listés ont accès, à tous les niveaux. Chaque ligne se règle séparément.", 'rp')
-         . "</p>"
-         /*
-          * Le super-administrateur (définition du cœur GLPI : interface
-          * standard + droit « Profils » en mise à jour) échappe aux règles,
-          * cf. PluginRpAccess::isSuperAdminProfile().
-          */
-         . "<p class='mb-0'>"
-         . __("Exception : un profil super-administrateur (interface standard, droit « Profils » en mise à jour) n'est jamais concerné par une règle, même s'il est listé. Ses droits de profil font seuls foi.", 'rp')
-         . "</p>"
-      );
-
-         echo Html::hidden('rp_access_save', ['value' => 1]);
-         $rp_access_modes = [
+      \Glpi\Application\View\TemplateRenderer::getInstance()->display('@rp/config.html.twig', [
+         'action' => Toolbox::getItemTypeFormURL('PluginRpConfig'),
+         'current' => $this->fields,
+         'modules' => $modules,
+         'signature' => $signature,
+         'access_rules' => $access_rules,
+         'access_modes' => [
             PluginRpAccess::MODE_PROFILE => __('Droits du profil GLPI (par défaut)', 'rp'),
-            PluginRpAccess::MODE_ALLOW   => __('Autoriser les utilisateurs sélectionnés', 'rp'),
-            PluginRpAccess::MODE_DENY    => __('Refuser les utilisateurs sélectionnés', 'rp'),
-         ];
-         echo "<tr class='tab_bg_1'>";
-         echo "<th>" . __('Fonctionnalité', 'rp') . "</th>";
-         echo "<th style='width:320px'>" . __('Mode', 'rp') . "</th>";
-         echo "<th style='min-width:300px'>" . __('Utilisateurs concernés', 'rp') . "</th>";
-         echo "</tr>";
-         foreach (PluginRpAccess::getPerUserFeatures() as $rp_feature => $rp_feature_data) {
-            $rp_rule = PluginRpAccess::getRule($rp_feature) ?? ['mode' => PluginRpAccess::MODE_PROFILE, 'users' => []];
-            echo "<tr class='tab_bg_1 top'>";
-            echo "<td>" . $rp_feature_data['label'] . "</td>";
-            echo "<td>";
-            Dropdown::showFromArray('rp_access_mode_' . $rp_feature, $rp_access_modes, [
-               'value' => $rp_rule['mode'],
-               'width' => '100%',
-            ]);
-            echo "</td>";
-            echo "<td>";
-            Dropdown::show('User', [
-               'name'     => 'rp_access_users_' . $rp_feature . '[]',
-               'multiple' => true,
-               'value'    => $rp_rule['users'],
-               'width'    => '100%',
-            ]);
-            echo "</td>";
-            echo "</tr>";
-         }
-
-      $closeCard();
-      $openCard(__("Options d'envoi par mail", 'rp'));
-
-         echo "<tr class='tab_bg_1 top'><td>" . __("Possibilité d'envoyer le PDF par e-mail", 'rp') . "</td>"; // bouton fonctionnalité envoie mail
-         echo "<td>";
-         Dropdown::showYesNo("email", $this->fields["email"]);
-         echo "</td></tr>";
-
-      $closeCard();
-      $openCard(__("Titre des rapports", 'rp'));
-
-         // Générer les options du menu déroulant
-         $positioning = [];
-         $positioning[0] = "Droite";
-         $positioning[1] = "Centre";
-         echo "<tr class='tab_bg_1'>";
-            echo "<td>" . __("Positionnement du titre", "rp") . "</td><td>";
-               // Afficher le menu déroulant avec Dropdown::show()
-               Dropdown::showFromArray(
-                  'potitle',  // Nom de l'identifiant du champ
-                  $positioning,    // Tableau des options
-                  [
-                     'value'      => $this->fields["potitle"],        // Valeur sélectionnée par défaut (optionnel)
-                  ]
-               );
-            echo "</td>";
-         echo "</tr>";
-
-         echo "<tr class='tab_bg_1'>";
-         echo "<td> Prise en charge </td>";
-         echo "<td>";
-         echo Html::input('titel_pc', ['value' => $this->fields['titel_pc'], 'size' => 40, 'maxlength' => 25]); // bouton / titre de la prise en charge 
-         echo "</td>";
-         echo "</tr>";
-
-         echo "<tr class='tab_bg_1'>";
-         echo "<td> Rapport technicien </td>";
-         echo "<td>";
-         echo Html::input('titel_rt', ['value' => $this->fields['titel_rt'], 'size' => 40, 'maxlength' => 25]); // bouton / titre du rapport technicien
-         echo "</td>";
-         echo "</tr>";
-
-         echo "<tr class='tab_bg_1'>";
-         echo "<td> Rapport hotline </td>";
-         echo "<td>";
-         echo Html::input('titel_rh', ['value' => $this->fields['titel_rh'], 'size' => 40, 'maxlength' => 25]); // bouton / titre du rapport hotline
-         echo "</td>";
-         echo "</tr>";
-
-         if (array_key_exists('titel_prep', $this->fields)) {
-            echo "<tr class='tab_bg_1'>";
-            echo "<td> Rapport d'atelier </td>";
-            echo "<td>";
-            echo Html::input('titel_prep', ['value' => $this->fields['titel_prep'], 'size' => 40, 'maxlength' => 25]); // titre du rapport de préparation
-            echo "</td>";
-            echo "</tr>";
-         }
-
-   // Logo config taille et bas de de page ------------------------------------------------------
-
-      $closeCard();
-      /*
-       * Les chartes (logo, couleurs, bas de page) ne sont plus figées à deux
-       * blocs numérotés : elles sont listées après la fermeture de ce
-       * formulaire, chacune modifiable et supprimable. Le rendu ne peut pas
-       * tenir ici, il contient ses propres formulaires et on ne peut pas les
-       * imbriquer dans celui-ci.
-       */
-      /*
-       * Groupe des livreurs : quand une livraison est demandée depuis le
-       * rapport d'atelier, la tâche créée lui est attribuée et le ticket lui est
-       * assigné. Sans groupe défini, la demande de livraison reste sans effet et
-       * le prévient explicitement.
-       */
-      if (array_key_exists('groups_id_livraison', $this->fields)) {
-         $openCard(
-            __('Livraison', 'rp'),
-            __("Groupe qui reçoit les tâches de livraison créées depuis le rapport d'atelier.", 'rp')
-         );
-            echo "<tr class='tab_bg_1 top'><td>" . __('Groupe de livraison', 'rp') . "</td>";
-            echo "<td>";
-            Group::dropdown([
-               'name'                => 'groups_id_livraison',
-               'value'               => (int)$this->fields['groups_id_livraison'],
-               'display_emptychoice' => true,
-               'emptylabel'          => '-----',
-               'condition'           => ['is_assign' => 1],
-            ]);
-            echo "</td></tr>";
-         $closeCard();
-      }
-
-      $openCard(__("Positionnement logo", 'rp'));
-         echo "<tr class='tab_bg_1 top'><td>" . __('Marge à gauche du logo', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showNumber("margin_left", ['value' => $this->fields["margin_left"], // bouton configuration de la marge a gauche
-                                                'min'   => 1,
-                                                'max'   => 60,
-                                                'step'  => 1]);
-         echo " mm </td></tr>";
-         echo "<tr class='tab_bg_1 top'><td>" . __('Marge au dessus du logo', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showNumber("margin_top", ['value' => $this->fields["margin_top"], // bouton configuration de la marge au dessus
-                                                'min'   => 1,
-                                                'max'   => 60,
-                                                'step'  => 1]);
-         echo " mm </td></tr>";
-         echo "<tr class='tab_bg_1 top'><td>" . __('Taille du logo', 'rp') . "</td>";
-         echo "<td>";
-         Dropdown::showNumber("cut", ['value' => $this->fields["cut"], // bouton configuration de la taille du logo
-                                                'min'   => 1,
-                                                'max'   => 60,
-                                                'step'  => 1]);
-         echo " mm </td></tr>";
-
-      $closeCard();
-
-      if ($api_glpi_enabled) {
-         $openCard(__('API application tierce', 'rp'));
-         echo "<tr class='tab_bg_1 top'><td colspan='2'>";
-         echo "<div class='d-flex flex-wrap align-items-center gap-2'>";
-         if ($api_hl_enabled) {
-            echo "<span class='badge bg-success text-white'>" . __('API v2 active', 'rp') . "</span>";
-         }
-         if ($api_legacy_enabled) {
-            echo "<span class='badge bg-warning text-dark'>" . __('API legacy active', 'rp') . "</span>";
-         }
-         echo "<a class='btn btn-outline-primary btn-sm' target='_blank' rel='noopener' href='" . htmlescape($api_rootdoc . "/plugins/rp/front/api_docs.php") . "'>" . __('Voir doc API', 'rp') . "</a>";
-         echo "</div>";
-         echo "<div class='form-text text-muted mt-2'>" . __('Compatible OAuth v2 (Bearer) et legacy (App-Token + user_token/session_token). En v2.2, utiliser un token utilisateur. L\'API RP sert à préparer et générer les PDF ; la lecture détaillée du ticket se fait par l\'API de GLPI.', 'rp') . "</div>";
-         echo "</td></tr>";
-         $closeCard();
-      }
-   // Logo config taille et bas de de page ------------------------------------------------------
-
-      echo Html::hidden('id', ['value' => 1]); // revoie l'id 1 dans la methode post (id = 1 car la bdd config comptient que 1 seul ligne)
-      echo "<table class='tab_cadre_fixe'>";
-      echo "<tr class='tab_bg_1'>";
-      echo "<td class='right'>";
-      echo "<input type='submit' class='submit' name='update' value=\"" . __('Save') . "\">";
-      echo "</td>";
-      echo "</tr>";
-      echo "</table>";
-
-      Html::closeForm();
+            PluginRpAccess::MODE_ALLOW => __('Autoriser les utilisateurs sélectionnés', 'rp'),
+            PluginRpAccess::MODE_DENY => __('Refuser les utilisateurs sélectionnés', 'rp'),
+         ],
+         'tags' => [
+            '##document.weblink##' => 'Document : Lien web (PDF)',
+            '##ticket.id##' => 'ticket : ID',
+            '##ticket.url##' => 'ticket : URL',
+            '##ticket.creationdate##' => 'ticket : Date d\'ouverture',
+            '##ticket.closedate##' => 'ticket : Date de clôture',
+            '##task.time##' => 'Tâche  : Durée des tâches sélectionnées pour le rapport',
+            '##ticket.description##' => 'Ticket : Description',
+            '##ticket.entity.address##' => 'Entité (Adresse)',
+            '##ticket.entity##' => 'Entité (Nom complet)',
+            '##ticket.category##' => 'ticket : Catégorie',
+            '##ticket.time##' => 'ticket : Durée totale',
+            '##ticket.title##' => 'ticket : Titre',
+            '##rapport.type.titel##' => 'rapport : Type(Titre)',
+            '##rapport.type##' => 'rapport : Type',
+            '##rapport.date.creation##' => 'rapport : date de création du rapport',
+         ],
+         'api_label' => __('API v2 active', 'rp'),
+         'api_hl' => $api_hl_enabled,
+         'api_legacy' => $api_legacy_enabled,
+         'api_docs' => $api_rootdoc . '/plugins/rp/front/api_docs.php',
+         'csrf_token' => Session::getNewCSRFToken(true),
+      ]);
 
       if ($api_glpi_enabled): ?>
       <div class="modal fade" id="rpApiDocModal" tabindex="-1" aria-labelledby="rpApiDocModalLabel" aria-hidden="true">

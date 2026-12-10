@@ -12,13 +12,13 @@ Il faut le droit *Configuration* de GLPI en *Mettre à jour* (profil, onglet *Co
 la ligne *Configuration du plugin* de l'onglet *Rapport / Prise en charge* du profil n'a aucun effet. Sur GLPI 12,
 la page est en *zone sensible* : GLPI redemande votre mot de passe.
 
-La page est faite de cartes ; le bouton **Enregistrer** en bas les enregistre toutes.
+La page est faite de cartes ; le bouton **Sauvegarder**, en bas à droite, applique les réglages.
 
 ## Activation des modules
 
 ![La carte Activation des modules](../images/admin_config_modules.png)
 
-| Interrupteur | Coupé |
+| Case | Effet si elle est décochée |
 |---|---|
 | **Rapports** | **Tous les rapports**, son menu et sa carte d'accueil disparaissent ; les rapports se produisent toujours depuis le ticket. |
 | **Rapports à générer** | Les deux listes, leur menu, leurs cartes d'accueil et la génération en masse disparaissent. |

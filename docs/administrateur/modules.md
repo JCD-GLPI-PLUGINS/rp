@@ -67,7 +67,7 @@ charge**).
 
 ![La carte Activation des modules](../images/admin_config_modules.png)
 
-Carte **Activation des modules**, un interrupteur par module, tous allumés d'origine :
+Carte **Activation des modules**, une case par module, toutes cochées d’origine :
 
 | Module | Coupé, cela disparaît |
 |---|---|
@@ -77,7 +77,7 @@ Carte **Activation des modules**, un interrupteur par module, tous allumés d'or
 
 Un module coupé l'est pour tout le monde, quels que soient les droits : ses pages sont refusées même par leur
 adresse, et ses lignes de droits sont grisées dans les profils (voir [Droits](droits.md)). Ses données restent.
-L'interrupteur **Signature à distance** de RP ne règle que les rapports seuls ; celui de Gestion règle les bons (bon
+La case **Signature à distance** de RP ne règle que les rapports seuls ; celui de Gestion règle les bons (bon
 seul, ou rapport + bons).
 
 Carte **Signature à distance** (réglages communs avec le plugin Gestion), **Mail client : domaines à ne pas
