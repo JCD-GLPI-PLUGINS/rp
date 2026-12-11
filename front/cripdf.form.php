@@ -1238,6 +1238,13 @@ $rp_section_header = function ($label) use ($pdf) {
                 $pdf->drawRoundedMultiCell(190, 6, $pdf->ClearSpace($pdf->ClearHtml(
                     (string)($_POST['TASKS_DESCRIPTION' . $prep_id] ?? $prep_row['content'])
                 )));
+                // Images de la tâche (case « Afficher les images des tâches »), comme dans le rapport d'intervention.
+                if (isset($_POST['rapportimgtask'])) {
+                    $X = $pdf->GetX();
+                    $Y = $pdf->GetY();
+                    rp_pdf_append_images($pdf, rp_collect_item_document_paths($DB, 'TicketTask', $prep_id), $X, $Y);
+                    $pdf->SetXY($X, $Y + 1);
+                }
                 // Auteur à gauche, temps à droite sur la même ligne : les durées
                 // s'alignent d'une tâche à l'autre et se comparent d'un coup d'œil.
                 $pdf->SetFont('Arial', 'I', 9);

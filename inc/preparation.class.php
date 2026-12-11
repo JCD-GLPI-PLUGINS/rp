@@ -422,6 +422,7 @@ class PluginRpPreparation extends CommonDBTM {
 
       if ($numbertask > 0) {
          $i = 1;
+         $img_sum_task = 0;
          while ($data = $DB->fetchArray($resulttask)) {
             echo '<div class="form-card card-task">';
                echo '<div class="form-label">';
@@ -452,7 +453,21 @@ class PluginRpPreparation extends CommonDBTM {
                   echo '<input type="hidden" value="' . htmlspecialchars((string)$data['name'], ENT_QUOTES) . '" name="tasks_name_' . $data['id'] . '" />';
 
                   PluginRpRichText::show('TASKS_DESCRIPTION' . $data['id'], $data['content']);
+                  if (countElementsInTable('glpi_documents_items', ['itemtype' => 'TicketTask', 'items_id' => (int)$data['id']]) > 0) {
+                     $img_sum_task++;
+                  }
                echo '</div>';
+            echo '</div>';
+         }
+         // Images des tâches : même case et même réglage par défaut que le rapport d'intervention.
+         if ($img_sum_task > 0) {
+            $checkedimgtask = ((int)($config->fields['ImgTasks'] ?? 0) === 1) ? 'checked' : '';
+            echo '<div class="form-card">';
+               echo '<div class="form-label">Options d\'affichage</div>';
+               echo '<div class="form-content"><div class="checkbox-group">';
+                  echo '<input type="checkbox" name="rapportimgtask" value="yes" ' . $checkedimgtask . ' id="prep_show_img_task">';
+                  echo '<label for="prep_show_img_task">Afficher les images des tâches (' . $img_sum_task . ' image(s))</label>';
+               echo '</div></div>';
             echo '</div>';
          }
       } else {
