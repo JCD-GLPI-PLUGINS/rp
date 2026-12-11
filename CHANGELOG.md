@@ -4,6 +4,8 @@
 
 Les paramètres des rapports, de la signature, de l’envoi et des accès sont présentés dans des cartes. Les modules s’activent avec des cases à cocher.
 
+- Rapport d'atelier : case « Afficher les images des tâches », comme dans les autres rapports ; les images partent dans le PDF.
+
 Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s’il apparaît désactivé.
 
 ## 3.3.8 — 2026-12-07
