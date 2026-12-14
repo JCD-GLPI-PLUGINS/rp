@@ -8,8 +8,7 @@ nav_order: 3
 
 Le workflow `.github/workflows/ci.yml` est prévu pour tourner à chaque poussée sur la branche (`GLPI_11` ou
 `GLPI_12`), sur les demandes de fusion, et à la demande (*workflow_dispatch*).
-Les Actions du Forgejo sont désactivées : la CI ne tourne que là où un exécuteur compatible GitHub Actions est
-branché. Lancez au moins la syntaxe et le test des règles avant chaque version.
+Quand Actions est coupé dans le dépôt, la CI ne tourne pas. Lancez au moins la syntaxe et le test des règles avant chaque version.
 
 | Tâche | Ce qu'elle vérifie |
 |---|---|
