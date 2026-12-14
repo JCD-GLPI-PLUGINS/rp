@@ -31,6 +31,10 @@ La fenêtre commence par cette question :
 - **Description du Problème** : la description du ticket ; **Visible dans le rapport** pour l'imprimer.
 - **Tâches** : les tâches cochées deviennent les **travaux effectués** du rapport. Décochez la tâche de la fiche de
   prise en charge : elle n'a rien à faire dans le compte rendu des travaux.
+- **Suivis** : aucun n'est coché au départ. Cochez **Visible dans le rapport** sur un suivi pour l'imprimer après les
+  travaux effectués.
+- **Options d'affichage** : **Afficher le temps d'intervention** imprime la durée totale des tâches cochées ; quand des
+  tâches ou des suivis contiennent des images, **Afficher les images des tâches** (**des suivis cochés**) les imprime.
 - **Commentaire interne** : suivi privé ajouté au ticket, absent du PDF.
 
 Cliquez sur **Génération du PDF**. Il n'y a pas de signature à recueillir : le PDF porte **votre signature de

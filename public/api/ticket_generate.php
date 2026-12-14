@@ -478,7 +478,9 @@ if (!empty($doc_type['tasks_required']) && count($selected_tasks) === 0) {
    ]);
 }
 
-$include_followups = rp_generate_bool($input['include_followups'] ?? '1');
+// Rapport d'atelier : les suivis et le temps total ne s'impriment que si l'appel les demande.
+$rp_is_workshop = $doc_type['form'] === 'FormPreparation';
+$include_followups = rp_generate_bool($input['include_followups'] ?? (($rp_is_workshop && empty($input['followup_ids'])) ? '0' : '1'));
 $followups = $include_followups ? rp_generate_fetch_followups($DB, $ticket_id, $public_only) : [];
 $requested_followup_ids = rp_generate_parse_ids($input['followup_ids'] ?? []);
 $selected_followups = [];
@@ -595,7 +597,7 @@ $payload = [
    'serialnumber'          => $serialnumber,
 ];
 
-$show_total_time = rp_generate_bool($input['show_total_time'] ?? '1');
+$show_total_time = rp_generate_bool($input['show_total_time'] ?? ($rp_is_workshop ? '0' : '1'));
 if ($show_total_time) {
    $payload['rapporttime'] = 'yes';
 }

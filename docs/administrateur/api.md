@@ -47,6 +47,7 @@ dans **Configuration → Générale → API**.
 
 Champs principaux de `ticket_generate` : `ticket_id`, `document_type`, `signature` (image PNG en *data URL*),
 `signer_name`, `signer_email`, `users_id_tech`, `task_ids`, `followup_ids`, `include_followups`, `description`.
+Pour le rapport d'atelier, les suivis et le temps total (`show_total_time`) ne s'impriment que si l'appel les demande.
 
 Erreurs les plus fréquentes : `missing_ticket_id`, `invalid_document_type`, `ticket_not_found`, et
 `generate_not_persisted` quand la génération a été refusée (rien n'est enregistré).
