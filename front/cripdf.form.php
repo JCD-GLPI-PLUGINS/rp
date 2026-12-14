@@ -1233,9 +1233,11 @@ $rp_section_header = function ($label) use ($pdf) {
 
         if (!empty($prep_task_rows)) {
             $rp_section_header('Travaux effectués');
+            $prep_total = 0;
             foreach ($prep_task_rows as $prep_row) {
                 $prep_id   = (int)$prep_row['id'];
                 $prep_time = (int)($_POST['tasks_time_' . $prep_id] ?? $prep_row['actiontime']);
+                $prep_total += $prep_time;
                 $pdf->drawRoundedMultiCell(190, 6, $pdf->ClearSpace($pdf->ClearHtml(
                     (string)($_POST['TASKS_DESCRIPTION' . $prep_id] ?? $prep_row['content'])
                 )));
@@ -1266,6 +1268,56 @@ $rp_section_header = function ($label) use ($pdf) {
         } elseif (trim((string)($PREP['travaux'] ?? '')) !== '') {
             $rp_section_header('Travaux effectués');
             $pdf->drawRoundedMultiCell(190, 6, $pdf->ClearSpace($pdf->ClearHtml((string)$PREP['travaux'])));
+        }
+
+        // --- Suivis cochés, avec leurs images si la case « Afficher les images des suivis cochés » l'est aussi ---
+        $prep_suivi_rows = [];
+        if (!empty($selected_suivi_ids)) {
+            $prep_ids_in = implode(',', array_map('intval', array_keys($selected_suivi_ids)));
+            $prep_res    = $DB->doQuery(
+                "SELECT glpi_itilfollowups.id, content, date, name
+                 FROM glpi_itilfollowups
+                 INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id
+                 WHERE glpi_itilfollowups.itemtype = 'Ticket' AND glpi_itilfollowups.items_id = $Ticket_id
+                   AND glpi_itilfollowups.id IN ($prep_ids_in) $prep_is_private"
+            );
+            while ($prep_res && $prep_row = $DB->fetchArray($prep_res)) {
+                $prep_suivi_rows[] = $prep_row;
+            }
+        }
+        if (!empty($prep_suivi_rows)) {
+            $rp_section_header(count($prep_suivi_rows) > 1 ? 'Suivis' : 'Suivi');
+            foreach ($prep_suivi_rows as $prep_row) {
+                $prep_id = (int)$prep_row['id'];
+                $pdf->drawRoundedMultiCell(190, 6, $pdf->ClearSpace($pdf->ClearHtml(
+                    (string)($_POST['SUIVIS_DESCRIPTION' . $prep_id] ?? $prep_row['content'])
+                )));
+                if (isset($_POST['rapportimgsuivi'])) {
+                    $X = $pdf->GetX();
+                    $Y = $pdf->GetY();
+                    rp_pdf_append_images($pdf, rp_collect_item_document_paths($DB, 'ITILFollowup', $prep_id), $X, $Y);
+                    $pdf->SetXY($X, $Y + 1);
+                }
+                $pdf->SetFont('Arial', 'I', 9);
+                $pdf->SetX(10);
+                $pdf->Cell(190, 5, mb_convert_encoding(
+                    'Créé le : ' . ($_POST['suivis_date_' . $prep_id] ?? $prep_row['date'])
+                    . ' par ' . ($_POST['suivis_name_' . $prep_id] ?? $prep_row['name']),
+                    'ISO-8859-1', 'UTF-8'
+                ), 0, 1, 'L');
+                $pdf->SetFont('Arial', '', 10);
+                $pdf->Ln(4);
+            }
+        }
+
+        // --- Temps total des tâches imprimées (case « Afficher le temps d'intervention ») ---
+        if (isset($_POST['rapporttime']) && !empty($prep_task_rows)) {
+            $pdf->SetFont('Arial', 'B', 11);
+            $pdf->Cell(52, 5, "Temps d'intervention total : ", 0, 0, 'L', false);
+            $pdf->SetFont('Arial', '', 11);
+            $pdf->Cell(110, 5, floor($prep_total / 3600) . str_replace(':', 'h', gmdate(':i', $prep_total % 3600)), 0, 0, 'L');
+            $pdf->Ln(7);
+            $pdf->SetFont('Arial', '', 10);
         }
 
         /*

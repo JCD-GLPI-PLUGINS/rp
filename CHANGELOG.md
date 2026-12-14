@@ -4,7 +4,12 @@
 
 Les paramètres des rapports, de la signature, de l’envoi et des accès sont présentés dans des cartes. Les modules s’activent avec des cases à cocher.
 
-- Rapport d'atelier : case « Afficher les images des tâches », comme dans les autres rapports ; les images partent dans le PDF.
+- **Rapport d'atelier** (*Il part en livraison*) : carte **Options d'affichage**, comme dans les autres rapports : temps
+  d'intervention total, images des tâches, images des suivis.
+- **Rapport d'atelier** : les suivis du ticket sont proposés, chacun avec sa case **Visible dans le rapport**, décochée au
+  départ. Un suivi coché s'imprime après les travaux effectués, avec ses images si la case des images est cochée.
+- API `ticket_generate`, rapport d'atelier : les suivis (`include_followups` ou `followup_ids`) et le temps total
+  (`show_total_time`) ne s'impriment que si l'appel les demande.
 
 Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s’il apparaît désactivé.
 

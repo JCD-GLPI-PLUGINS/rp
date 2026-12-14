@@ -213,6 +213,110 @@ class PluginRpPreparation extends CommonDBTM {
    }
 
    /**
+    * Suivis du ticket, une carte par suivi.
+    *
+    * « Visible dans le rapport » n'est jamais coché d'office, quels que soient les réglages des autres rapports :
+    * les travaux effectués, ce sont les tâches. Un suivi s'ajoute au cas par cas.
+    *
+    * @return int[] identifiants des suivis affichés
+    */
+   private static function showFollowupCards(int $ticket_id, string $is_private): array {
+      global $DB;
+
+      $ids    = [];
+      $result = $DB->doQuery(
+         "SELECT glpi_itilfollowups.id, content, date, name, is_private
+          FROM glpi_itilfollowups
+          INNER JOIN glpi_users ON glpi_itilfollowups.users_id = glpi_users.id
+          WHERE glpi_itilfollowups.itemtype = 'Ticket' AND glpi_itilfollowups.items_id = $ticket_id $is_private"
+      );
+      while ($result && $data = $DB->fetchArray($result)) {
+         $id     = (int)$data['id'];
+         $ids[]  = $id;
+         $dom_id = 'prep_suivi_' . $id . '_' . mt_rand(10000, 99999);
+         echo '<div class="form-card card-followup">';
+            echo '<div class="form-label">';
+               echo 'Suivi N°' . count($ids);
+               if ($data['is_private'] == 1) {
+                  echo ' - <span style="color:red">Privé <i class="ti ti-lock"></i></span>';
+               }
+               echo '<br><small class="task-meta">' . htmlspecialchars($data['date'] . ' - ' . $data['name'], ENT_QUOTES) . '</small>';
+            echo '</div>';
+            echo '<div class="form-content">';
+               echo '<div class="checkbox-group">';
+                  echo '<input type="checkbox" value="check" name="suivis_pdf_' . $id . '" id="' . $dom_id . '">';
+                  echo '<label for="' . $dom_id . '">Visible dans le rapport</label>';
+               echo '</div>';
+               echo '<input type="hidden" value="' . htmlspecialchars((string)$data['date'], ENT_QUOTES) . '" name="suivis_date_' . $id . '" />';
+               echo '<input type="hidden" value="' . htmlspecialchars((string)$data['name'], ENT_QUOTES) . '" name="suivis_name_' . $id . '" />';
+               PluginRpRichText::show('SUIVIS_DESCRIPTION' . $id, $data['content']);
+            echo '</div>';
+         echo '</div>';
+      }
+      return $ids;
+   }
+
+   /**
+    * Carte « Options d'affichage », la même que dans les autres rapports : temps, images des tâches, images des suivis.
+    * Sans tâche et sans image de suivi, il n'y a rien à choisir : pas de carte.
+    */
+   private static function showDisplayOptionsCard($config, array $task_ids, int $sumtask, array $followup_ids): void {
+      $options = [];
+      if ($task_ids !== []) {
+         $time = floor($sumtask / 3600) . str_replace(':', 'h', gmdate(':i', $sumtask % 3600));
+         $options['rapporttime'] = ["Afficher le temps d'intervention (" . $time . ')', true];
+      }
+      $img_tasks = self::countImages('TicketTask', $task_ids);
+      if ($img_tasks > 0) {
+         $options['rapportimgtask'] = ['Afficher les images des tâches (' . $img_tasks . ' image(s))', (int)($config->fields['ImgTasks'] ?? 0) === 1];
+      }
+      $img_followups = self::countImages('ITILFollowup', $followup_ids);
+      if ($img_followups > 0) {
+         $options['rapportimgsuivi'] = ['Afficher les images des suivis cochés (' . $img_followups . ' image(s))', (int)($config->fields['ImgSuivis'] ?? 0) === 1];
+      }
+      if ($options === []) {
+         return;
+      }
+
+      echo '<div class="form-card">';
+         echo '<div class="form-label">Options d\'affichage</div>';
+         echo '<div class="form-content">';
+            foreach ($options as $name => [$label, $checked]) {
+               $dom_id = 'prep_' . $name . '_' . mt_rand(10000, 99999);
+               echo '<div class="checkbox-group">';
+                  echo '<input type="checkbox" name="' . $name . '" value="yes"' . ($checked ? ' checked' : '') . ' id="' . $dom_id . '">';
+                  echo '<label for="' . $dom_id . '">' . htmlspecialchars($label, ENT_QUOTES) . '</label>';
+               echo '</div>';
+            }
+         echo '</div>';
+      echo '</div>';
+   }
+
+   /**
+    * Nombre d'images jointes à ces éléments. Un PDF ou un autre document joint n'est pas compté : il ne s'imprime pas.
+    */
+   private static function countImages(string $itemtype, array $ids): int {
+      global $DB;
+
+      if ($ids === []) {
+         return 0;
+      }
+      $row = $DB->request([
+         'COUNT'      => 'cpt',
+         'FROM'       => 'glpi_documents_items',
+         'INNER JOIN' => [
+            'glpi_documents' => ['ON' => ['glpi_documents_items' => 'documents_id', 'glpi_documents' => 'id']],
+         ],
+         'WHERE'      => [
+            'glpi_documents_items.itemtype' => $itemtype,
+            'glpi_documents_items.items_id' => $ids,
+            'glpi_documents.mime'           => ['image/jpeg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/gif'],
+         ],
+      ])->current();
+      return (int)($row['cpt'] ?? 0);
+   }
+
+   /**
     * Formulaire modal « Rapport d'atelier » (chargé via ajax/cri.php,
     * modal 'form_preparation'). POST vers front/cripdf.form.php, Form=FormPreparation.
     *
@@ -405,8 +509,7 @@ class PluginRpPreparation extends CommonDBTM {
        * Deux cas, donc, plutôt qu'une saisie qui ferait doublon :
        *
        *  - le ticket porte déjà des tâches : on les reprend telles quelles,
-       *    exactement comme le rapport d'intervention — et sans les suivis,
-       *    qui ne relatent pas les travaux ;
+       *    exactement comme le rapport d'intervention ;
        *  - aucune tâche : saisie libre obligatoire, avec le temps passé. Elle
        *    créera la tâche manquante à la génération du PDF, pour que le ticket
        *    porte bien la trace de l'intervention.
@@ -419,11 +522,14 @@ class PluginRpPreparation extends CommonDBTM {
           WHERE tickets_id = $ticket_id $is_private"
       );
       $numbertask = $resulttask ? $DB->numrows($resulttask) : 0;
+      $task_ids   = [];
+      $sumtask    = 0;
 
       if ($numbertask > 0) {
          $i = 1;
-         $img_sum_task = 0;
          while ($data = $DB->fetchArray($resulttask)) {
+            $task_ids[] = (int)$data['id'];
+            $sumtask   += (int)$data['actiontime'];
             echo '<div class="form-card card-task">';
                echo '<div class="form-label">';
                   echo 'Tâche N°' . $i++;
@@ -453,21 +559,7 @@ class PluginRpPreparation extends CommonDBTM {
                   echo '<input type="hidden" value="' . htmlspecialchars((string)$data['name'], ENT_QUOTES) . '" name="tasks_name_' . $data['id'] . '" />';
 
                   PluginRpRichText::show('TASKS_DESCRIPTION' . $data['id'], $data['content']);
-                  if (countElementsInTable('glpi_documents_items', ['itemtype' => 'TicketTask', 'items_id' => (int)$data['id']]) > 0) {
-                     $img_sum_task++;
-                  }
                echo '</div>';
-            echo '</div>';
-         }
-         // Images des tâches : même case et même réglage par défaut que le rapport d'intervention.
-         if ($img_sum_task > 0) {
-            $checkedimgtask = ((int)($config->fields['ImgTasks'] ?? 0) === 1) ? 'checked' : '';
-            echo '<div class="form-card">';
-               echo '<div class="form-label">Options d\'affichage</div>';
-               echo '<div class="form-content"><div class="checkbox-group">';
-                  echo '<input type="checkbox" name="rapportimgtask" value="yes" ' . $checkedimgtask . ' id="prep_show_img_task">';
-                  echo '<label for="prep_show_img_task">Afficher les images des tâches (' . $img_sum_task . ' image(s))</label>';
-               echo '</div></div>';
             echo '</div>';
          }
       } else {
@@ -490,6 +582,9 @@ class PluginRpPreparation extends CommonDBTM {
             echo '</div>';
          echo '</div>';
       }
+
+      $followup_ids = self::showFollowupCards($ticket_id, $is_private);
+      self::showDisplayOptionsCard($config, $task_ids, $sumtask, $followup_ids);
 
       /*
        * === COMMENTAIRE INTERNE ===
