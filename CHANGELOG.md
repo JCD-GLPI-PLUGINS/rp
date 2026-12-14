@@ -254,7 +254,7 @@ Copier les fichiers suffit : aucune modification de base.
 - **Installation neuve** : pied de page vide par défaut ; il recevait l'adresse et le téléphone d'une société.
 - Le lien du plugin (Configuration → Plugins) mène à sa documentation.
 - **Documentation** (guides utilisateur, administrateur et développeur) :
-  https://jcd-forgejo.francecentral.cloudapp.azure.com/GLPI_PLUGIN_JORIS/rp/src/branch/GLPI_12/docs/index.md
+  https://jcd-glpi-plugins.github.io/rp/
 - CI : les règles ci-dessus sont vérifiées sur un vrai GLPI (`.github/ci/test_regles.php`).
 
 **Après la mise à jour : cliquer « Mettre à jour » dans Configuration → Plugins.**
