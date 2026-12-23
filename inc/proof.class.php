@@ -61,6 +61,8 @@ class PluginRpProof extends CommonDBTM {
    const CFG = 'plugin:esign';
    /** Commentaire des modèles de notification créés ici : sert à les retrouver. */
    const TPL_COMMENT = 'Created by the plugin esign';
+   /** Version de la liste des modèles de mail : 1 = demande et code, 2 = plus la copie au client et l'avis au technicien. */
+   const TPL_INIT = 2;
    /** Domaines exclus des propositions de « Mail client » à la première mise en service : aucun (à remplir). */
    const MAIL_EXCLUDE_START = '';
    /** Enveloppe d'un envoi groupé : un mail et un code pour plusieurs documents (lignes rattachées par group_id). */
@@ -220,6 +222,8 @@ class PluginRpProof extends CommonDBTM {
       ]);
       // Droit du profil et modèles de mail : posés aussi par l'installation (et par la mise à jour forcée).
       self::ensureSetup();
+      // Un modèle encore dans un texte livré avant reçoit le texte actuel ; un modèle modifié est gardé.
+      self::upgradeTemplates();
    }
 
    static function uninstallSchema(): void {
@@ -394,7 +398,7 @@ class PluginRpProof extends CommonDBTM {
    // ======================================================================
 
    /**
-    * Posés une fois : le droit « Signature à distance » et les deux modèles de mail.
+    * Posés une fois : le droit « Signature à distance » et les modèles de mail.
     *
     * Faits à la première utilisation ET par l'installation : la mise à jour ne change pas de numéro de version.
     * Tout passe par les fonctions de GLPI (droits des profils, modèles de notification, glpi_configs).
@@ -411,7 +415,7 @@ class PluginRpProof extends CommonDBTM {
       try {
          global $DB;
          $cfg = Config::getConfigurationValues(self::CFG);
-         if (!empty($cfg['rights_rp']) && !empty($cfg['tpl_init']) && array_key_exists('mail_exclude', $cfg)
+         if (!empty($cfg['rights_rp']) && (int)($cfg['tpl_init'] ?? 0) >= self::TPL_INIT && array_key_exists('mail_exclude', $cfg)
              && !empty($cfg['purge_rp']) && !empty($cfg['index_rp']) && !empty($cfg['update_rp'])
              && array_key_exists('enabled_rp', $cfg)) {
             return;
@@ -434,8 +438,8 @@ class PluginRpProof extends CommonDBTM {
             }
             Config::setConfigurationValues(self::CFG, ['rights_rp' => 1]);
          }
-         if (empty($cfg['tpl_init'])) {
-            self::ensureTemplates();
+         if ((int)($cfg['tpl_init'] ?? 0) < self::TPL_INIT) {
+            self::ensureTemplates($cfg);
          }
          // Règle d'exclusion de départ : vide, à remplir dans les réglages. Un réglage déjà enregistré est gardé.
          if (!array_key_exists('mail_exclude', $cfg)) {
@@ -579,71 +583,119 @@ class PluginRpProof extends CommonDBTM {
       }
    }
 
-   /** Habillage commun des mails : un bandeau, une carte. */
-   private static function frame(string $inner, string $foot = ''): string {
-      return '<div style="background:#f5f7fb;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1d273b">'
-           . '<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #dadfe5;border-radius:8px;overflow:hidden">'
-           . '<div style="background:#2f3f64;color:#ffffff;padding:16px 24px;font-size:16px;font-weight:bold">Signature de document</div>'
-           . '<div style="padding:24px">' . $inner . '</div>'
-           . ($foot !== '' ? '<div style="padding:14px 24px;background:#f5f7fb;border-top:1px solid #dadfe5;color:#5b6270;font-size:12px">' . $foot . '</div>' : '')
-           . '</div></div>';
-   }
-
-   /** Les deux modèles de mail tels qu'ils sont créés : la demande de signature (et ses relances), le code. */
+   /**
+    * Les modèles de mail tels qu'ils sont créés : la demande de signature (et ses relances), le code, la copie des
+    * documents signés, l'avis au technicien. « previous » : empreintes des textes livrés avant.
+    */
    private static function defaultTemplates(): array {
+      $request = PluginRpMailtemplate::p('Bonjour,')
+         . PluginRpMailtemplate::p('##signature.technicien## vous invite à lire et signer :')
+         . PluginRpMailtemplate::strong('##signature.documents##')
+         . PluginRpMailtemplate::button('Lire et signer', '##signature.lien##')
+         . PluginRpMailtemplate::small('Lien personnel, valable jusqu\'au ##signature.validite##. Un code vous sera envoyé à cette adresse pour confirmer que c\'est bien vous.');
+      $code = PluginRpMailtemplate::frame('Votre code de signature',
+         PluginRpMailtemplate::p('Voici le code à saisir pour signer :')
+         . PluginRpMailtemplate::strong('##signature.documents##')
+         . PluginRpMailtemplate::code('##signature.code##')
+         . PluginRpMailtemplate::small('Code valable ##signature.duree## minutes. Si vous n\'avez rien demandé, ignorez ce message.'),
+         'Ticket ##ticket.id##.');
+      $copy = PluginRpMailtemplate::frame('Vos documents signés',
+         PluginRpMailtemplate::p('Bonjour,')
+         . PluginRpMailtemplate::p('Voici les documents que vous avez signés, en pièces jointes :')
+         . PluginRpMailtemplate::block('##signature.liste##')
+         . PluginRpMailtemplate::p('Nous restons à votre disposition.')
+         . PluginRpMailtemplate::p('Cordialement,'));
+      // Le bouton disparaît quand l'avis porte sur plusieurs tickets.
+      $notice = PluginRpMailtemplate::frame('##signature.titre##',
+         PluginRpMailtemplate::block('##signature.message##')
+         . '##IFticket.url##' . PluginRpMailtemplate::button('Ouvrir le ticket', '##ticket.url##') . '##ENDIFticket.url##');
       return [
          'tpl_request' => [
-            'name'    => 'Signature à distance : demande de signature',
-            'subject' => '##IFsignature.rappel##Rappel : ##ENDIFsignature.rappel##Document à signer, ticket ##ticket.id##',
-            'html'    => self::frame(
-               '<p style="margin:0 0 12px">Bonjour##IFsignature.destinataire## ##signature.destinataire####ENDIFsignature.destinataire##,</p>'
-               . '<p style="margin:0 0 6px">##signature.technicien## vous invite à lire et signer :</p>'
-               . '<p style="margin:0 0 22px;font-size:16px;font-weight:bold">##signature.documents##</p>'
-               . '<p style="margin:0 0 22px;text-align:center"><a href="##signature.lien##" style="display:inline-block;padding:14px 30px;background:#fec95c;color:#1d273b;font-weight:bold;text-decoration:none;border-radius:6px">Lire et signer</a></p>'
-               . '<p style="margin:0;color:#5b6270;font-size:13px">Lien personnel, valable jusqu\'au ##signature.validite##. Un code vous sera envoyé à cette adresse pour confirmer que c\'est bien vous.</p>',
-               'Ticket ##ticket.id##. Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br>##signature.lien##'
-            ),
-            'text'    => "Bonjour##IFsignature.destinataire## ##signature.destinataire####ENDIFsignature.destinataire##,\n\n"
-               . "##signature.technicien## vous invite à lire et signer : ##signature.documents##\n\n##signature.lien##\n\n"
-               . "Lien personnel, valable jusqu'au ##signature.validite##. Un code vous sera envoyé à cette adresse pour confirmer que c'est bien vous.\n\nTicket ##ticket.id##",
+            'name'     => 'Signature à distance : demande de signature',
+            'subject'  => '##IFsignature.rappel##Rappel : ##ENDIFsignature.rappel##Document à signer, ticket ##ticket.id##',
+            'html'     => PluginRpMailtemplate::frame('Document à signer', $request, 'Ticket ##ticket.id##. ' . PluginRpMailtemplate::linkFoot('##signature.lien##')),
+            'text'     => PluginRpMailtemplate::text(PluginRpMailtemplate::frame('Document à signer', $request, 'Ticket ##ticket.id##.')),
+            'previous' => ['d6ee24db91b65869a6025096b7779bcaabe1b5be'],
          ],
          'tpl_code' => [
-            'name'    => 'Signature à distance : code de validation',
-            'subject' => 'Votre code de vérification : ##signature.code##',
-            'html'    => self::frame(
-               '<p style="margin:0 0 12px">Votre code pour signer : <strong>##signature.documents##</strong></p>'
-               . '<p style="margin:0 0 18px;text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px;color:#2f3f64">##signature.code##</p>'
-               . '<p style="margin:0;color:#5b6270;font-size:13px">Code valable ##signature.duree## minutes. Si vous n\'êtes pas à l\'origine de cette demande, ignorez ce message.</p>',
-               'Ticket ##ticket.id##'
-            ),
-            'text'    => "Votre code pour signer (##signature.documents##) : ##signature.code##\n\n"
-               . "Code valable ##signature.duree## minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\nTicket ##ticket.id##",
+            'name'     => 'Signature à distance : code de validation',
+            'subject'  => 'Votre code de vérification : ##signature.code##',
+            'html'     => $code,
+            'text'     => PluginRpMailtemplate::text($code),
+            'previous' => ['6da8ffa7931c056eb07719fd6df432bd8837711c'],
+         ],
+         'tpl_copy' => [
+            'name'     => 'Signature à distance : copie des documents signés',
+            'subject'  => 'Vos documents signés',
+            'html'     => $copy,
+            'text'     => PluginRpMailtemplate::text($copy),
+            'previous' => [],
+         ],
+         'tpl_notice' => [
+            'name'     => 'Signature à distance : avis au technicien',
+            'subject'  => '##signature.sujet##',
+            'html'     => $notice,
+            'text'     => PluginRpMailtemplate::text($notice),
+            'previous' => [],
          ],
       ];
    }
 
    /**
-    * Crée les deux modèles de notification de GLPI (une fois pour les deux plugins) et les retient dans les
-    * réglages. Ils se modifient ensuite dans Configuration › Notifications › Modèles de notifications.
+    * Modèles de mail de la signature à distance, pour la carte « Modèles de mails » des réglages. Communs aux plugins
+    * RP et Gestion.
+    *
+    * @return array<string,array> clé (préfixe « esign_ ») => modèle, voir PluginRpMailtemplate
     */
-   private static function ensureTemplates(): void {
-      $set = ['tpl_init' => 1];
+   public static function mailDefs(): array {
+      $defs = [];
       foreach (self::defaultTemplates() as $key => $d) {
-         $tpl   = new NotificationTemplate();
-         $found = $tpl->find(['name' => $d['name'], 'comment' => self::TPL_COMMENT], [], 1);
-         $id    = $found ? (int)array_key_first($found) : 0;
-         if ($id <= 0) {
-            $id = (int)$tpl->add(['name' => $d['name'], 'itemtype' => 'Ticket', 'comment' => self::TPL_COMMENT]);
-            if ($id > 0) {
-               (new NotificationTemplateTranslation())->add([
-                  'notificationtemplates_id' => $id,
-                  'language'                 => '',
-                  'subject'                  => $d['subject'],
-                  'content_text'             => $d['text'],
-                  'content_html'             => $d['html'],
-               ]);
-            }
+         $defs['esign_' . $key] = $d + ['id' => self::templateIds($key)[0] ?? 0, 'label' => $d['name']];
+      }
+      return $defs;
+   }
+
+   /**
+    * Numéros du modèle dans GLPI, celui des réglages en premier. Reconnu par son commentaire et son nom, ou par le
+    * réglage s'il a été renommé. Un modèle étranger au plugin n'est jamais rendu.
+    */
+   private static function templateIds(string $key): array {
+      global $DB;
+      $names = array_map(static fn($d) => $d['name'], self::defaultTemplates());
+      $used  = (int)self::cfg($key);
+      $ids   = [];
+      foreach ($DB->request(['SELECT' => ['id', 'name'], 'FROM' => 'glpi_notificationtemplates', 'WHERE' => ['comment' => self::TPL_COMMENT], 'ORDER' => 'id ASC']) as $t) {
+         $id = (int)$t['id'];
+         if ((string)$t['name'] === $names[$key] || ($id === $used && !in_array((string)$t['name'], $names, true))) {
+            $ids[] = $id;
          }
+      }
+      usort($ids, static fn($a, $b) => ($b === $used) <=> ($a === $used));
+      return $ids;
+   }
+
+   /** Mise à jour du plugin : chaque exemplaire encore dans un texte livré avant reçoit le texte actuel, sur place. */
+   private static function upgradeTemplates(): void {
+      try {
+         foreach (self::defaultTemplates() as $key => $d) {
+            PluginRpMailtemplate::upgrade(array_map(static fn($id) => ['id' => $id] + $d, self::templateIds($key)));
+         }
+      } catch (\Throwable $e) {
+         self::log('upgradeTemplates : ' . $e->getMessage());
+      }
+   }
+
+   /**
+    * Crée les modèles de notification de GLPI (une fois pour les deux plugins) et les retient dans les réglages. Ils se
+    * modifient ensuite dans Configuration › Notifications › Modèles de notifications. Un réglage déjà écrit est gardé.
+    */
+   private static function ensureTemplates(array $cfg): void {
+      $set = ['tpl_init' => self::TPL_INIT];
+      foreach (self::defaultTemplates() as $key => $d) {
+         if (array_key_exists($key, $cfg)) {
+            continue;
+         }
+         $id = self::templateIds($key)[0] ?? PluginRpMailtemplate::create($d['name'], 'Ticket', self::TPL_COMMENT, $d);
          if ($id > 0) {
             $set[$key] = $id;
          }
@@ -655,11 +707,12 @@ class PluginRpProof extends CommonDBTM {
     * Sujet, corps HTML et corps texte d'un mail, d'après le modèle de notification choisi dans les réglages —
     * ou celui d'origine si aucun n'est choisi. Les balises sont remplacées par le moteur de modèles de GLPI.
     *
-    * @param string $key  tpl_request | tpl_code
+    * @param string $key  tpl_request | tpl_code | tpl_copy | tpl_notice
     * @param array  $tags balise (sans ##) => valeur
+    * @param array  $blocks balise (sans ##) => HTML déjà préparé (liste, tableau), mis tel quel dans le mail
     * @return array{0:string,1:string,2:string}
     */
-   private static function templateMail(string $key, array $tags): array {
+   private static function templateMail(string $key, array $tags, array $blocks = []): array {
       $d = self::defaultTemplates()[$key];
       [$subject, $html, $text] = [$d['subject'], $d['html'], $d['text']];
       try {
@@ -672,13 +725,13 @@ class PluginRpProof extends CommonDBTM {
                   $row = $tr;
                }
             }
-            if ($row && trim((string)$row['subject']) !== '') {
+            if ($row && trim((string)$row['subject']) !== '' && trim(PluginRpMailtemplate::text((string)$row['content_html']) . (string)$row['content_text']) !== '') {
                $subject = (string)$row['subject'];
                $h       = (string)$row['content_html'];
                if ($h !== '' && strpos($h, '<') === false && strpos($h, '&lt;') !== false) {
                   $h = html_entity_decode($h, ENT_QUOTES, 'UTF-8');
                }
-               $text = trim((string)$row['content_text']) !== '' ? (string)$row['content_text'] : trim(strip_tags($h));
+               $text = trim((string)$row['content_text']) !== '' ? (string)$row['content_text'] : PluginRpMailtemplate::text($h);
                $html = $h !== '' ? $h : nl2br(htmlspecialchars($text, ENT_QUOTES));
             }
          }
@@ -690,6 +743,10 @@ class PluginRpProof extends CommonDBTM {
       foreach ($tags as $k => $v) {
          $plain['##' . $k . '##'] = (string)$v;
          $safe['##' . $k . '##']  = htmlspecialchars((string)$v, ENT_QUOTES);
+      }
+      foreach ($blocks as $k => $v) {
+         $plain['##' . $k . '##'] = PluginRpMailtemplate::text((string)$v);
+         $safe['##' . $k . '##']  = (string)$v;
       }
       return [
          trim((string)NotificationTemplate::process($subject, $plain)),
@@ -868,7 +925,7 @@ class PluginRpProof extends CommonDBTM {
             }
             $set['mail_exclude'] = implode(', ', array_keys($domains));
          }
-         foreach (['tpl_request', 'tpl_code'] as $name) {
+         foreach (['tpl_request', 'tpl_code', 'tpl_copy', 'tpl_notice'] as $name) {
             if (isset($post['esign_' . $name])) {
                $set[$name] = max(0, (int)$post['esign_' . $name]);
             }
@@ -2209,15 +2266,14 @@ class PluginRpProof extends CommonDBTM {
       if ($status === 'cancelled') {
          return;
       }
-      $lines = '';
+      $rows = [];
       foreach ($kids as $k) {
          $ref    = implode(', ', array_filter(array_column((array)json_decode((string)$k['result'], true), 'reference')));
          $reason = (string)$k['status'] === 'refused' ? trim((string)$k['refuse_reason']) : '';
-         $lines .= '<li>' . htmlspecialchars(self::itemLabel($k)) . ' : ' . htmlspecialchars(mb_strtolower(self::statusLabel((string)$k['status'])))
-                 . ($ref !== '' ? ' (' . htmlspecialchars($ref) . ')' : '') . ($reason !== '' ? ' — ' . htmlspecialchars($reason) : '') . '</li>';
+         $rows[] = [self::itemLabel($k), self::statusLabel((string)$k['status']) . ($ref !== '' ? ' (' . $ref . ')' : '') . ($reason !== '' ? ' : ' . $reason : '')];
       }
       self::notifyTech($env, 'Signature à distance terminée : ' . (int)($count['signed'] ?? 0) . ' document(s) signé(s) sur ' . count($kids),
-         '<p>' . htmlspecialchars((string)$env['signer_email']) . ' a terminé :</p><ul>' . $lines . '</ul>');
+         'Envoi groupé terminé', 'Le client a terminé :', array_merge([['Client', (string)$env['signer_email']]], $rows));
       $state = (array)json_decode((string)$env['result'], true);
       if (!empty($state['copy']) && !empty($count['signed'])) {
          self::sendGroupCopy($env, $kids);
@@ -2244,10 +2300,10 @@ class PluginRpProof extends CommonDBTM {
       if ($files === []) {
          return;
       }
-      $list = implode('', array_map(static fn($n) => '<li>' . htmlspecialchars($n) . '</li>', $names));
-      $ok   = self::mail((string)$env['signer_email'], 'Vos documents signés',
-         self::frame('<p style="margin:0 0 12px">Bonjour,</p><p style="margin:0 0 12px">Vous trouverez ci-joint les documents que vous avez signés :</p><ul>' . $list . '</ul>'),
-         $files);
+      $list = '<ul style="margin:0;padding-left:20px">'
+         . implode('', array_map(static fn($n) => '<li style="margin:0 0 4px">' . htmlspecialchars($n, ENT_QUOTES) . '</li>', $names)) . '</ul>';
+      [$subject, $html, $text] = self::templateMail('tpl_copy', ['signature.documents' => implode(', ', $names)] + self::mailTags($env), ['signature.liste' => $list]);
+      $ok = self::mail((string)$env['signer_email'], $subject, $html, $files, $text);
       self::addEvent(0, (int)$env['id'], $ok ? 'Copie envoyée' : 'Copie non envoyée', count($files) . ' document(s)');
       if ($ok) {
          $state = (array)json_decode((string)$env['result'], true);
@@ -2322,7 +2378,7 @@ class PluginRpProof extends CommonDBTM {
       self::$last_url = $url;
       [$subject, $html, $text] = self::templateMail('tpl_request', self::mailTags($r) + [
          'signature.lien'     => $url,
-         'signature.validite' => date('d/m/Y', strtotime((string)$r['date_expire'])),
+         'signature.validite' => date('d/m/Y à H:i', strtotime((string)$r['date_expire'])),
          'signature.rappel'   => $reminder ? '1' : '',
       ]);
       $ok = self::mail((string)$r['signer_email'], $subject, $html, [], $text);
@@ -2330,7 +2386,7 @@ class PluginRpProof extends CommonDBTM {
       return $ok;
    }
 
-   /** Balises communes aux deux modèles de mail. */
+   /** Balises communes aux modèles de mail. */
    private static function mailTags(array $r): array {
       $docs    = (array)json_decode((string)$r['docs'], true);
       $tickets = [(int)$r['tickets_id']];
@@ -2369,7 +2425,7 @@ class PluginRpProof extends CommonDBTM {
    /**
     * Envoi direct par la messagerie de GLPI.
     *
-    * @param string $html corps complet, déjà habillé (modèle de notification, ou frame())
+    * @param string $html corps complet, déjà habillé (modèle de notification)
     * @param string $text corps texte ; déduit du HTML s'il est vide
     */
    private static function mail(string $to, string $subject, string $html, array $attachments = [], string $text = ''): bool {
@@ -2397,8 +2453,8 @@ class PluginRpProof extends CommonDBTM {
             }
          }
          $m->Subject = $subject;
-         $m->Body    = $html;
-         $m->AltBody = $text !== '' ? $text : trim(html_entity_decode(strip_tags(str_replace(['</p>', '<br>'], "\n", $html)), ENT_QUOTES));
+         $m->Body    = PluginRpMailtemplate::embedImages($e, $html);
+         $m->AltBody = $text !== '' ? $text : PluginRpMailtemplate::text($html);
          return (bool)$m->send();
       } catch (\Throwable $ex) {
          self::log('mail : ' . $ex->getMessage());
@@ -2750,9 +2806,11 @@ class PluginRpProof extends CommonDBTM {
          $DB->update(self::T_REQUEST, ['status' => 'refused', 'refuse_reason' => $reason, 'access_hash' => null], ['id' => $id]);
          self::addEvent(0, $id, 'Signature refusée', $reason !== '' ? $reason : 'sans motif');
          self::history((int)$r['tickets_id'], 'Signature à distance : refusée par ' . (string)$r['signer_email'] . ($reason !== '' ? ' (' . $reason . ')' : ''));
-         self::notifyTech($r, 'Signature refusée, ticket ' . (int)$r['tickets_id'],
-            '<p>Le client (' . htmlspecialchars((string)$r['signer_email']) . ') a refusé de signer.</p>'
-            . ($reason !== '' ? '<p>Motif : ' . htmlspecialchars($reason) . '</p>' : ''));
+         self::notifyTech($r, 'Signature refusée, ticket ' . (int)$r['tickets_id'], 'Signature refusée', 'Le client a refusé de signer :', [
+            ['Document', self::itemLabel($r)],
+            ['Client', (string)$r['signer_email']],
+            ['Motif', $reason],
+         ]);
          self::render('Signature refusée', '<p>Votre refus est enregistré. Vous pouvez quitter cette page.</p>');
          return;
       }
@@ -2780,9 +2838,11 @@ class PluginRpProof extends CommonDBTM {
                   'signer_name' => mb_substr($name, 0, 255),
                   'result'      => json_encode($made, JSON_UNESCAPED_UNICODE),
                ], ['id' => $id]);
-               self::notifyTech($r, 'Document signé, ticket ' . (int)$r['tickets_id'],
-                  '<p>' . htmlspecialchars($name) . ' (' . htmlspecialchars((string)$r['signer_email']) . ') a signé à distance.</p>'
-                  . '<p>Preuves : ' . htmlspecialchars(implode(', ', array_column($made, 'reference'))) . '</p>');
+               self::notifyTech($r, 'Document signé, ticket ' . (int)$r['tickets_id'], 'Document signé', 'Le client a signé à distance :', [
+                  ['Document', self::itemLabel($r)],
+                  ['Client', $name . ' (' . (string)$r['signer_email'] . ')'],
+                  ['Preuves', implode(', ', array_column($made, 'reference'))],
+               ]);
                header('Location: ' . self::selfUrl($token));
                return;
             }
@@ -3171,15 +3231,35 @@ class PluginRpProof extends CommonDBTM {
       return '';
    }
 
-   private static function notifyTech(array $r, string $subject, string $html): void {
+   /**
+    * Avis au technicien qui a envoyé la demande.
+    *
+    * @param array<array{0:string,1:string}> $rows [libellé, valeur] ; une valeur vide n'est pas montrée
+    */
+   private static function notifyTech(array $r, string $subject, string $title, string $lead, array $rows): void {
+      global $CFG_GLPI;
       try {
-         $u = new User();
-         if ($u->getFromDB((int)$r['users_id'])) {
-            $to = (string)$u->getDefaultEmail();
-            if ($to !== '') {
-               self::mail($to, $subject, self::frame($html, (int)$r['tickets_id'] > 0 ? 'Ticket ' . (int)$r['tickets_id'] : 'Envoi groupé'));
+         $u  = new User();
+         $to = $u->getFromDB((int)$r['users_id']) ? (string)$u->getDefaultEmail() : '';
+         if ($to === '') {
+            return;
+         }
+         $tags = self::mailTags($r);
+         $id   = (string)$tags['ticket.id'];
+         $base = rtrim((string)($CFG_GLPI['url_base'] ?? ''), '/');
+         $rows[] = ['Ticket', $id === '0' ? '' : $id];
+         $cells  = [];
+         foreach ($rows as [$label, $value]) {
+            if (trim($value) !== '') {
+               $cells[] = [htmlspecialchars($label, ENT_QUOTES), htmlspecialchars($value, ENT_QUOTES)];
             }
          }
+         [$mail_subject, $html, $text] = self::templateMail('tpl_notice', [
+            'signature.sujet' => $subject,
+            'signature.titre' => $title,
+            'ticket.url'      => $base !== '' && (int)$id > 0 && ctype_digit($id) ? $base . '/front/ticket.form.php?id=' . $id : '',
+         ] + $tags, ['signature.message' => PluginRpMailtemplate::p(htmlspecialchars($lead, ENT_QUOTES)) . PluginRpMailtemplate::rows($cells)]);
+         self::mail($to, $mail_subject, $html, [], $text);
       } catch (\Throwable $e) {
          self::log('notifyTech : ' . $e->getMessage());
       }
@@ -3831,9 +3911,9 @@ class PluginRpProof extends CommonDBTM {
          ? ($DB->request(['FROM' => 'glpi_plugin_rp_dataclient', 'WHERE' => ['id_ticket' => $tid], 'LIMIT' => 1])->current() ?: [])
          : [];
       $tags = [
-         '##document.weblink##'      => "<a href='{$base}/front/document.send.php?docid={$doc_id}'>Adresse du document</a>",
+         '##document.weblink##'      => '<a href="' . $base . '/front/document.send.php?docid=' . $doc_id . '">Adresse du document</a>',
          '##ticket.id##'             => sprintf('%07d', $tid),
-         '##ticket.url##'            => "<a href='{$base}/front/ticket.form.php?id={$tid}'>Adresse du ticket</a>",
+         '##ticket.url##'            => '<a href="' . $base . '/front/ticket.form.php?id=' . $tid . '">Adresse du ticket</a>',
          '##ticket.creationdate##'   => (string)($tf['date_creation'] ?? ''),
          '##ticket.closedate##'      => (string)($tf['closedate'] ?? ''),
          '##task.time##'             => $time,
@@ -3845,8 +3925,17 @@ class PluginRpProof extends CommonDBTM {
          '##ticket.title##'          => html_entity_decode((string)($tf['name'] ?? ''), ENT_QUOTES, 'UTF-8'),
          '##rapport.type.titel##'    => $titel,
          '##rapport.type##'          => $type,
-         '##rapport.date.creation##' => (string)($r['date'] ?? ''),
+         '##rapport.date.creation##' => !empty($r['date']) ? date('d/m/Y', strtotime((string)$r['date'])) : '',
       ];
+      // Comme à la génération : valeurs échappées dans le HTML, liens et description en texte dans le sujet et le texte.
+      $plain = $tags;
+      foreach ($tags as $tag => $value) {
+         if (in_array($tag, ['##document.weblink##', '##ticket.url##', '##ticket.description##'], true)) {
+            $plain[$tag] = PluginRpMailtemplate::text($value);
+         } else {
+            $tags[$tag] = htmlspecialchars($value, ENT_QUOTES);
+         }
+      }
 
       // Gabarit de mail réglé dans la configuration du plugin, dans la langue de la session si elle existe.
       $subject = $html = $text = '';
@@ -3869,12 +3958,21 @@ class PluginRpProof extends CommonDBTM {
       }
       $footer = html_entity_decode((string)(Config::getConfigurationValues('core', ['mailing_signature'])['mailing_signature'] ?? ''), ENT_QUOTES, 'UTF-8');
       $eol    = static fn(string $s): string => (string)preg_replace("/\r\n|\r|\n/u", "\r\n", str_replace("\0", '', $s));
-      $subject = strtr($subject, $tags);
-      $html    = $eol(strtr($html, $tags)) . ($footer !== '' ? '<br>' . $footer : '');
-      $text    = $eol(strtr($text, $tags)) . ($footer !== '' ? "\r\n" . strip_tags($footer) : '');
-      if (trim(strip_tags($html)) === '' && trim($text) === '') {
-         $html = '<p>Veuillez trouver ci-joint ' . htmlspecialchars($type) . ' du ticket ' . sprintf('%07d', $tid) . '.</p>';
-         $text = 'Veuillez trouver ci-joint ' . $type . ' du ticket ' . sprintf('%07d', $tid) . '.';
+      // Modèle absent ou vide : texte du plugin. Une seule des deux versions : l'autre en est tirée.
+      $def = PluginRpConfig::mailDefs()['report'];
+      if (PluginRpMailtemplate::text($html) === '' && trim($text) === '') {
+         [$html, $text] = [$def['html'], $def['text']];
+      } elseif (trim($text) === '') {
+         $text = PluginRpMailtemplate::text($html);
+      } elseif (trim($html) === '') {
+         $html = nl2br(htmlspecialchars($text, ENT_QUOTES));
+      }
+      $subject = strtr(trim($subject) !== '' ? $subject : $def['subject'], $plain);
+      $html    = $eol(strtr($html, $tags));
+      $text    = $eol(strtr($text, $plain));
+      if ($footer !== '') {
+         $html .= '<br>' . $footer;
+         $text .= "\r\n" . strip_tags($footer);
       }
 
       try {
@@ -3895,7 +3993,7 @@ class PluginRpProof extends CommonDBTM {
          if ($subject !== '') {
             $m->Subject = $subject;
          }
-         $m->Body    = $html;
+         $m->Body    = PluginRpMailtemplate::embedImages($e, $html);
          $m->AltBody = $text;
          if (!$m->send()) {
             return [false, "Erreur lors de l'envoi du mail : " . (string)$m->ErrorInfo];

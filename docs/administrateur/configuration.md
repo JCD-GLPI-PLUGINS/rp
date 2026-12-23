@@ -42,22 +42,28 @@ Réglages communs avec le plugin Gestion. Le module lui-même s'allume ou se cou
 | **Mail client : domaines à ne pas proposer** | Vos domaines internes, séparés par une virgule (`exemple.fr, autre-societe.fr`). Leurs adresses ne sont jamais proposées dans **Mail client** ; une adresse se saisit toujours à la main. Vide à l'installation. |
 | **Mail de demande de signature** | Le modèle de notification GLPI du mail qui porte le lien de signature (et des relances). |
 | **Mail du code de validation** | Le modèle du mail qui porte le code à 6 chiffres. |
+| **Mail de copie des documents signés** | Le modèle du mail qui apporte au client ses documents signés (envoi groupé, s'il demande une copie). |
+| **Mail d'avis au technicien** | Le modèle du mail reçu par le technicien : document signé, signature refusée, envoi groupé terminé. |
 
-Les deux modèles sont créés à la mise en service (*Signature à distance : demande de signature* et *Signature à
-distance : code de validation*). Ils se modifient dans **Configuration → Notifications → Modèles de notifications** ;
+Les quatre modèles sont créés par le plugin (*Signature à distance : demande de signature*, *… : code de validation*,
+*… : copie des documents signés*, *… : avis au technicien*). Ils se modifient dans **Configuration → Notifications → Modèles de notifications** ;
 vous pouvez aussi en choisir d'autres. Sans modèle choisi, le plugin envoie son texte d'origine.
 
 | Balise | Mail | Contenu |
 |---|---|---|
 | `##signature.lien##` | demande | L'adresse de la page de signature. |
-| `##signature.documents##` | les deux | Le ou les documents à signer. |
-| `##signature.technicien##` | demande | Le technicien qui envoie la demande. |
-| `##signature.destinataire##` | demande | Le nom du client, s'il est connu (vide sinon). |
-| `##signature.validite##` | demande | La date de fin de validité du lien. |
+| `##signature.documents##` | tous | Le ou les documents. |
+| `##signature.technicien##` | demande, copie, avis | Le technicien qui envoie la demande. |
+| `##signature.destinataire##` | demande, copie, avis | Le nom du client, s'il est connu (vide sinon). |
+| `##signature.validite##` | demande | La date et l'heure de fin de validité du lien. |
 | `##signature.rappel##` | demande | Rempli pour une relance : `##IFsignature.rappel##Rappel : ##ENDIFsignature.rappel##`. |
 | `##signature.code##` | code | Le code à 6 chiffres. |
 | `##signature.duree##` | code | La durée de validité du code, en minutes. |
-| `##ticket.id##`, `##ticket.title##` | les deux | Le numéro et le titre du ticket. |
+| `##signature.liste##` | copie | La liste des documents signés. |
+| `##signature.sujet##`, `##signature.titre##` | avis | Le sujet et le titre de l'avis. |
+| `##signature.message##` | avis | Ce qui s'est passé : document, ticket, motif du refus. |
+| `##ticket.id##`, `##ticket.title##` | tous | Le numéro et le titre du ticket. |
+| `##ticket.url##` | avis | L'adresse du ticket (vide si l'avis porte sur plusieurs tickets). |
 
 {: .note }
 Ces réglages sont **communs aux plugins RP et Gestion** : modifiés dans l'un, ils valent pour l'autre. Avec un seul
@@ -67,16 +73,35 @@ des deux plugins, ils se règlent dans sa configuration.
 
 ![Configuration Mail](../images/admin_config_mail.png)
 
-**Gabarit** : le modèle de notification GLPI du mail envoyé au client avec son PDF. L'installation crée le gabarit
-**Rapport PDF** ; vous pouvez le modifier dans **Configuration → Notifications → Modèles de notifications**, ou en
-choisir un autre. **Balises prises en charge** déplie la liste des balises utilisables dans le gabarit (ticket,
-technicien, client, durée des tâches…).
+**Modèle de notification** : le modèle GLPI du mail envoyé au client avec son PDF. L'installation crée le modèle
+**Rapport PDF** ; vous pouvez le modifier (voir [Modèles de mails](#modèles-de-mails)) ou en choisir un autre. Sans
+modèle, le plugin envoie son texte d'origine. **Balises prises en charge** déplie la liste des balises utilisables
+(ticket, client, rapport, durée des tâches…).
 
 Le mail part aussitôt, par la file d'attente des notifications de GLPI : en cas d'échec, il y reste et GLPI le renvoie
 (réglages *Nombre d'essais* et *Délai entre deux essais* des courriels). Il est visible dans **Administration → File
 d'attente des notifications**. Le PDF est joint au mail ; si GLPI ne peut pas le joindre (destinataire sans compte
 GLPI alors que les documents ne sont pas joints aux mails des anonymes), le plugin envoie en direct : le client reçoit
 toujours son PDF.
+
+## Modèles de mails
+
+![La carte Modèles de mails](../images/admin_config_modeles.png)
+
+En bas de la page, cette carte montre les modèles du plugin (mail au client et signature à distance) et leur état. Un clic sur le nom ouvre le modèle.
+
+| État | Ce que ça veut dire |
+|---|---|
+| **À jour** | Le texte est celui du plugin. S'il change dans une prochaine version, il sera remplacé à la mise à jour. |
+| **Modifié, texte conservé** | Vous avez changé le texte : les mises à jour n'y touchent pas. **Reprendre le nouveau modèle** remet celui du plugin et efface vos changements. |
+
+**Ajouter votre logo.** Les modèles livrés n'ont ni logo ni nom de société. Pour chaque modèle :
+
+1. **Configuration → Notifications → Modèles de notifications**, ouvrez le modèle, puis sa traduction.
+2. Dans le texte HTML, cliquez dans la case vide à gauche du titre et insérez l'image.
+3. Réglez sa taille, puis enregistrez. L'image part dans le mail : le client la voit sans se connecter.
+
+Ajoutez de la même façon un nom ou une phrase, par exemple sous **Cordialement,**.
 
 ## Options et contenu des PDF
 

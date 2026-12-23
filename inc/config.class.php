@@ -5,6 +5,10 @@ if (!defined('GLPI_ROOT')) {
 
 class PluginRpConfig extends CommonDBTM {
 
+   /** Modèle GLPI du mail au client : retrouvé par ce nom et ce commentaire. */
+   private const MAIL_TEMPLATE = 'Rapport PDF';
+   private const MAIL_COMMENT  = 'Created by the plugin RP';
+
    private static $instance;
 
    function showConfigForm() {
@@ -36,6 +40,8 @@ class PluginRpConfig extends CommonDBTM {
          'mail_exclude' => (string)PluginRpProof::cfg('mail_exclude'),
          'tpl_request' => (int)PluginRpProof::cfg('tpl_request'),
          'tpl_code' => (int)PluginRpProof::cfg('tpl_code'),
+         'tpl_copy' => (int)PluginRpProof::cfg('tpl_copy'),
+         'tpl_notice' => (int)PluginRpProof::cfg('tpl_notice'),
       ] : null;
 
       if ($this->fields['multi_doc'] == 1) {
@@ -63,6 +69,7 @@ class PluginRpConfig extends CommonDBTM {
 
       \Glpi\Application\View\TemplateRenderer::getInstance()->display('@rp/config.html.twig', [
          'action' => Toolbox::getItemTypeFormURL('PluginRpConfig'),
+         'mail_card' => PluginRpMailtemplate::card(self::allMailDefs(), Toolbox::getItemTypeFormURL('PluginRpConfig')),
          'current' => $this->fields,
          'modules' => $modules,
          'signature' => $signature,
@@ -566,6 +573,92 @@ Authorization: user_token &lt;user_token_preferences&gt;</code></pre>
       }
 
       return true;
+   }
+
+   /**
+    * Modèle du mail au client, tel que le plugin le livre. `id` : celui de la configuration s'il vient du plugin, sinon
+    * le premier créé par le plugin (0 : aucun).
+    *
+    * @return array<string,array>
+    */
+   static function mailDefs(): array {
+      $html = PluginRpMailtemplate::frame(
+         '##rapport.type.titel##',
+         PluginRpMailtemplate::p('Bonjour,')
+         . PluginRpMailtemplate::p('Voici ##rapport.type##, en pièce jointe.')
+         . PluginRpMailtemplate::rows([
+            ['Ticket', '##ticket.id##'],
+            ['Sujet', '##ticket.title##'],
+            ['Date', '##rapport.date.creation##'],
+         ])
+         . PluginRpMailtemplate::p('Cordialement,'),
+         'Avec un compte GLPI : ##ticket.url## &nbsp; ##document.weblink##'
+      );
+      $ids     = self::mailTemplateIds();
+      $current = (int)(self::getInstance()->fields['gabarit'] ?? 0);
+
+      return [
+         'report' => [
+            'id'       => in_array($current, $ids, true) ? $current : ($ids[0] ?? 0),
+            'label'    => self::MAIL_TEMPLATE,
+            'subject'  => '[GLPI ###ticket.id##] | ##rapport.type.titel##',
+            'html'     => $html,
+            'text'     => PluginRpMailtemplate::text($html),
+            'previous' => [
+               '3113390b47081f504094711f8811e04c06c1799b', // 3.0.2 à 3.3.9
+               'd81ef06e73bf7dbcdff6522676a2d1e8cde87b09', // 3.0.0 et 3.0.1
+               'bb16df1336cb9bdaee8b467b94a1de05fb306aa2', // fichier SQL de la 3.3.8
+            ],
+         ],
+      ];
+   }
+
+   /** Tous les modèles de mails réglables depuis RP, ceux de la signature à distance compris. */
+   static function allMailDefs(): array {
+      return self::mailDefs() + (method_exists('PluginRpProof', 'mailDefs') ? PluginRpProof::mailDefs() : []);
+   }
+
+   /**
+    * Modèles créés par le plugin (d'anciennes versions en ont créé plusieurs), y compris celui de la configuration s'il a
+    * été renommé. @return int[]
+    */
+   private static function mailTemplateIds(): array {
+      global $DB;
+      $current = (int)(self::getInstance()->fields['gabarit'] ?? 0);
+      $ids     = [];
+      foreach ($DB->request([
+         'SELECT' => ['id'],
+         'FROM'   => 'glpi_notificationtemplates',
+         'WHERE'  => ['comment' => self::MAIL_COMMENT, 'OR' => [['name' => self::MAIL_TEMPLATE], ['id' => $current]]],
+         'ORDER'  => 'id ASC',
+      ]) as $row) {
+         $ids[] = (int)$row['id'];
+      }
+      return $ids;
+   }
+
+   /**
+    * Installation et mise à jour : crée le modèle s'il manque, met au texte actuel ceux qui n'ont jamais été modifiés,
+    * et choisit le modèle dans la configuration quand il n'y en a pas (ou plus). Rejouable.
+    */
+   static function installMailTemplates(): void {
+      global $DB;
+
+      $def = self::mailDefs()['report'];
+      $ids = self::mailTemplateIds();
+      if ($ids === []) {
+         $id  = PluginRpMailtemplate::create(self::MAIL_TEMPLATE, 'Ticket', self::MAIL_COMMENT, $def);
+         $ids = $id > 0 ? [$id] : [];
+      }
+      PluginRpMailtemplate::upgrade(array_map(static fn(int $id): array => ['id' => $id] + $def, $ids));
+
+      if ($ids !== [] && $DB->fieldExists('glpi_plugin_rp_configs', 'gabarit', false)) {
+         $row     = $DB->request(['SELECT' => ['gabarit'], 'FROM' => 'glpi_plugin_rp_configs', 'WHERE' => ['id' => 1]])->current();
+         $current = (int)($row['gabarit'] ?? 0);
+         if ($current <= 0 || countElementsInTable('glpi_notificationtemplates', ['id' => $current]) === 0) {
+            $DB->update('glpi_plugin_rp_configs', ['gabarit' => $ids[0]], ['id' => 1]);
+         }
+      }
    }
 
    public static function getInstance() {

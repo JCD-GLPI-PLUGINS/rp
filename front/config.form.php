@@ -23,6 +23,11 @@ function pluginRpCheckCSRF(array $data): void {
    Session::checkCSRF($data, true);
 }
 
+// Carte « Modèles de mails » : reprendre le texte du plugin.
+if (PluginRpMailtemplate::handlePost(PluginRpConfig::allMailDefs())) {
+   Html::back();
+}
+
 if (isset($_POST['update'])) {
    pluginRpCheckCSRF($_POST);
    PluginRpAccess::saveFromPost($_POST);

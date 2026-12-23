@@ -5,6 +5,7 @@ function plugin_rp_install() {
    include_once(PLUGIN_RP_DIR . "/inc/profile.class.php");
    include_once(PLUGIN_RP_DIR . "/inc/cridetail.class.php");
    include_once(PLUGIN_RP_DIR . "/inc/config.class.php");
+   include_once(PLUGIN_RP_DIR . "/inc/mailtemplate.class.php");
 
    $rep_files_rp = GLPI_PLUGIN_DOC_DIR . "/rp";
    if (!is_dir($rep_files_rp))
@@ -178,12 +179,6 @@ function plugin_rp_install() {
          ]);
       }
 
-      //install 3.0.0
-      if($DB->tableExists("glpi_plugin_rp_configs") && version_compare(PLUGIN_RP_VERSION, '2.3.0', '>')){
-         include(PLUGIN_RP_DIR . "/install/install_300.php");
-         install300(); 
-      }
-
       //update 2.3.0 to 3.0.0
       if($DB->tableExists("glpi_plugin_rp_configs") && version_compare(PLUGIN_RP_VERSION, '2.3.0', '>')){
          include(PLUGIN_RP_DIR . "/install/update_230_300.php");
@@ -248,6 +243,9 @@ function plugin_rp_install() {
       include_once(PLUGIN_RP_DIR . "/install/update_336_337.php");
       update_336_337();
    }
+
+   // Modèle du mail au client : créé s'il manque, mis au texte actuel s'il n'a jamais été modifié.
+   PluginRpConfig::installMailTemplates();
 
    return true;
 }
