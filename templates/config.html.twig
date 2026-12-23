@@ -30,6 +30,12 @@
                {{ fields.dropdownField('NotificationTemplate', 'esign_tpl_code', signature.tpl_code, __('Mail du code de validation', 'rp'), notify_options|merge({
                   helper: '##signature.code##, ##signature.duree##, ##signature.documents##, ##ticket.id##, ##ticket.title##.',
                })) }}
+               {{ fields.dropdownField('NotificationTemplate', 'esign_tpl_copy', signature.tpl_copy, __('Mail de copie des documents signés', 'rp'), notify_options|merge({
+                  helper: '##signature.liste##, ##signature.documents##, ##signature.technicien##, ##signature.destinataire##, ##ticket.id##, ##ticket.title##.',
+               })) }}
+               {{ fields.dropdownField('NotificationTemplate', 'esign_tpl_notice', signature.tpl_notice, __('Mail d’avis au technicien', 'rp'), notify_options|merge({
+                  helper: '##signature.sujet##, ##signature.titre##, ##signature.message##, ##signature.documents##, ##signature.technicien##, ##signature.destinataire##, ##ticket.id##, ##ticket.title##, ##ticket.url##.',
+               })) }}
             </div>
             <div class="alert alert-info mb-0">{{ __('Réglages communs avec le plugin Gestion.', 'rp') }}</div>
          </div>
@@ -234,4 +240,6 @@
          </button>
       </div>
    </form>
+
+   {{ mail_card|raw }}
 </div>

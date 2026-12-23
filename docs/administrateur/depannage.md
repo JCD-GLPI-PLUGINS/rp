@@ -37,7 +37,7 @@ le note dans `plugin-rp.log`.
 ## Le client ne reçoit pas le mail
 
 1. **Possibilité d'envoyer le PDF par e-mail** est-elle sur *Oui* ? Le technicien a-t-il coché **Mail client** ?
-2. Le gabarit choisi dans *Configuration Mail* existe-t-il encore ?
+2. Le bon modèle est-il choisi dans *Configuration Mail* ? Sans modèle, le plugin envoie son texte d'origine.
 3. Regardez la file d'attente des notifications : une ligne en échec y reste et GLPI la renvoie.
 4. Destinataire sans compte GLPI, alors que *Ajouter les documents aux notifications envoyées aux utilisateurs
    anonymes* est désactivé (**Configuration → Notifications → Configuration des suivis par courriels**) : GLPI ne
@@ -102,8 +102,9 @@ ce ticket de côté.
 
 ## Modèles « Rapport PDF » en double
 
-Créés par les anciennes mises à jour. Supprimez ceux qui ne servent pas dans **Configuration → Notifications →
-Modèles de notifications**, et vérifiez le gabarit choisi dans *Configuration Mail*.
+Créés par les anciennes mises à jour. Le plugin tient à jour tous ceux qui n'ont pas été modifiés, sans en supprimer.
+Supprimez ceux qui ne servent pas dans **Configuration → Notifications → Modèles de notifications**, et vérifiez le
+modèle choisi dans *Configuration Mail*.
 
 ## L'application tablette reçoit `combined_sign_failed` (403)
 

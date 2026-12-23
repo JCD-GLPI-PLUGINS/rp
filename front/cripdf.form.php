@@ -2521,19 +2521,19 @@ if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {
         [
             'Balise' => '##document.weblink##',
             'Value'  => ($Rapportdetails && isset($Rapportdetails->id_documents))
-                ? "<a href='{$WebUrl}/front/document.send.php?docid={$Rapportdetails->id_documents}'>Adresse du document</a>"
+                ? "<a href=\"{$WebUrl}/front/document.send.php?docid={$Rapportdetails->id_documents}\">Adresse du document</a>"
                 : ''
         ],
         ['Balise' => '##ticket.id##',           'Value' => sprintf("%07d", (int)$Ticket_id)],
-        ['Balise' => '##ticket.url##',          'Value' => "<a href='{$WebUrl}/front/ticket.form.php?id=".(int)$Ticket_id."'>Adresse du ticket</a>"],
+        ['Balise' => '##ticket.url##',          'Value' => "<a href=\"{$WebUrl}/front/ticket.form.php?id=".(int)$Ticket_id."\">Adresse du ticket</a>"],
         ['Balise' => '##ticket.creationdate##', 'Value' => isset($glpi_tickets->date_creation) ? (string)$glpi_tickets->date_creation : ''],
         ['Balise' => '##ticket.closedate##',    'Value' => isset($glpi_tickets->closedate) ? (string)$glpi_tickets->closedate : ''],
         ['Balise' => '##task.time##',           'Value' => isset($sumtask)
             ? mb_convert_encoding(floor($sumtask / 3600) . str_replace(":", "h", gmdate(":i", $sumtask % 3600)), 'ISO-8859-1', 'UTF-8')
             : ''],
         ['Balise' => '##ticket.description##',  'Value' => isset($glpi_tickets->content) ? html_entity_decode($glpi_tickets->content, ENT_QUOTES, 'UTF-8') : ''],
-        ['Balise' => '##ticket.entity.address##','Value'=> isset($ADDRESS) ? mb_convert_encoding($ADDRESS, 'ISO-8859-1', 'UTF-8') : ''],
-        ['Balise' => '##ticket.entity##',       'Value' => isset($SOCIETY) ? mb_convert_encoding($SOCIETY, 'ISO-8859-1', 'UTF-8') : ''],
+        ['Balise' => '##ticket.entity.address##','Value'=> isset($ADDRESS) ? (string)$ADDRESS : ''],
+        ['Balise' => '##ticket.entity##',       'Value' => isset($SOCIETY) ? (string)$SOCIETY : ''],
         ['Balise' => '##ticket.category##',     'Value' => $categoryName],
         ['Balise' => '##ticket.time##',         'Value' => isset($glpi_tickets->actiontime)
             ? mb_convert_encoding(floor($glpi_tickets->actiontime / 3600) . str_replace(":", "h", gmdate(":i", $glpi_tickets->actiontime % 3600)), 'ISO-8859-1', 'UTF-8')
@@ -2541,8 +2541,18 @@ if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {
         ['Balise' => '##ticket.title##',        'Value' => isset($glpi_tickets->name) ? html_entity_decode($glpi_tickets->name, ENT_QUOTES, 'UTF-8') : ''],
         ['Balise' => '##rapport.type.titel##',  'Value' => $RapportTypeTitel],
         ['Balise' => '##rapport.type##',        'Value' => $RapportType],
-        ['Balise' => '##rapport.date.creation##','Value'=> ($Rapportdetails && isset($Rapportdetails->date)) ? (string)$Rapportdetails->date : ''],
+        ['Balise' => '##rapport.date.creation##','Value'=> ($Rapportdetails && !empty($Rapportdetails->date)) ? date('d/m/Y', strtotime((string)$Rapportdetails->date)) : date('d/m/Y')],
     ];
+    // Le mail a deux versions : dans le HTML, une valeur en texte simple est échappée ; dans le texte et le sujet, un lien
+    // ou une description deviennent du texte.
+    $BalisesHtml = $BalisesText = $Balises;
+    foreach ($Balises as $i => $b) {
+        if (in_array($b['Balise'], ['##document.weblink##', '##ticket.url##', '##ticket.description##'], true)) {
+            $BalisesText[$i]['Value'] = PluginRpMailtemplate::text((string)$b['Value']);
+        } else {
+            $BalisesHtml[$i]['Value'] = htmlspecialchars((string)$b['Value'], ENT_QUOTES);
+        }
+    }
 
     // génération et gestion des balises (durcie)
     if (!function_exists('balise')) {
@@ -2601,6 +2611,20 @@ if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {
         }
     }
 
+    // Modèle absent ou vide : texte du plugin. Une seule des deux versions : l'autre en est tirée.
+    $mailDef = PluginRpConfig::mailDefs()['report'];
+    if (PluginRpMailtemplate::text($BodyHtml) === '' && trim($BodyText) === '') {
+        $BodyHtml = $mailDef['html'];
+        $BodyText = $mailDef['text'];
+    } elseif (trim($BodyText) === '') {
+        $BodyText = PluginRpMailtemplate::text($BodyHtml);
+    } elseif (trim($BodyHtml) === '') {
+        $BodyHtml = nl2br(htmlspecialchars($BodyText, ENT_QUOTES));
+    }
+    if (trim($Subject) === '') {
+        $Subject = $mailDef['subject'];
+    }
+
     // --- Footer signature (1 ligne) ---
     $footerValue = '';
     $rowCfg = $DB->request([
@@ -2644,21 +2668,15 @@ if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {
         }
     }
 
-    // Pièce jointe (garde-fou de taille) : au-delà de 15 Mo, pas de pièce jointe. Sujet exactement comme avant :
-    // le sujet du gabarit s'il existe, sinon « ⚠️ Notification GLPI » quand le PDF est trop lourd.
+    // Pièce jointe (garde-fou de taille) : au-delà de 15 Mo, pas de pièce jointe.
     $attachPdf = false;
-    $pdfTooLarge = false;
     if (!empty($SeeFilePath) && file_exists($SeeFilePath)) {
-        $size = filesize($SeeFilePath);
-        if ($size !== false && $size > 15 * 1024 * 1024) {
-            $pdfTooLarge = true;
-        } else {
-            $attachPdf = true;
-        }
+        $size      = filesize($SeeFilePath);
+        $attachPdf = $size === false || $size <= 15 * 1024 * 1024;
     }
-    $mailSubject = $Subject !== '' ? balise($Subject, $Balises) : ($pdfTooLarge ? "⚠️ Notification GLPI" : '');
-    $mailHtml = normalize_eols(balise($BodyHtml, $Balises)) . ($footerStr ? "<br>" . $footerStr : "");
-    $mailText = normalize_eols(balise($BodyText, $Balises)) . ($footerStr ? "\r\n" . strip_tags($footerStr) : "");
+    $mailSubject = balise($Subject, $BalisesText);
+    $mailHtml = normalize_eols(balise($BodyHtml, $BalisesHtml)) . ($footerStr ? "<br>" . $footerStr : "");
+    $mailText = normalize_eols(balise($BodyText, $BalisesText)) . ($footerStr ? "\r\n" . strip_tags($footerStr) : "");
 
     /*
      * La file de GLPI ne joint que des documents GLPI rattachés à l'objet du mail : le PDF (déjà un document GLPI)
@@ -2723,7 +2741,7 @@ if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {
         if ($mailSubject !== '') {
             $mmail->Subject = $mailSubject;
         }
-        $mmail->Body    = $mailHtml;
+        $mmail->Body    = PluginRpMailtemplate::embedImages($emailObj, $mailHtml);
         $mmail->AltBody = $mailText;
 
         if (!$mmail->send()) {

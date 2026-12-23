@@ -43,6 +43,7 @@ nav_order: 1
 | `PluginRpScanSearch` | Recherche « Par mot-clé » du scanner. |
 | `PluginRpOfflineQueue` | Garde d'idempotence des signatures rejouées après une coupure. |
 | `PluginRpMailqueue` | Mail au client par la file des notifications de GLPI, repli en envoi direct. |
+| `PluginRpMailtemplate` | Présentation commune des mails, suivi des modèles (état, mise à jour, carte de la configuration), images d'un modèle intégrées aux envois directs. |
 | `PluginRpMailDocument` | Pièce jointe du mail d'un rapport : le PDF y est rattaché, jamais les documents liés. |
 | `PluginRpLinkeddoc` | Onglet **Documents liés** d'un rapport, bouton de la fiche, rappel dans la fiche d'un document (`pre_show_tab`), droit de modification exigé sur chaque lien (`pre_item_add`, `item_can`). Jumeau de `PluginGestionLinkeddoc`. |
 | `PluginRpApiAuth` | Authentification des points d'entrée de l'API (OAuth 2 ou legacy). |

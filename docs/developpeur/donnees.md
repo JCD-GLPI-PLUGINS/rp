@@ -10,7 +10,7 @@ nav_order: 2
 
 | Table | Contenu |
 |---|---|
-| `glpi_plugin_rp_configs` | La configuration, une seule ligne (`id = 1`) : options des PDF, signatures, titres, logo, gabarit de mail, groupe de livraison, secret du QR code (`qr_secret`). |
+| `glpi_plugin_rp_configs` | La configuration, une seule ligne (`id = 1`) : options des PDF, signatures, titres, logo, modèle du mail au client (`gabarit`), groupe de livraison, secret du QR code (`qr_secret`). |
 | `glpi_plugin_rp_chartes` | Les chartes : nom, entité, logo (`logo_id`, document GLPI), couleurs, deux lignes de bas de page, rang, charte par défaut. Installation neuve : une seule *Charte par défaut* ; mise à jour d'une base d'avant la 3.3.0 : reprise des deux chartes réglées dans l'ancienne configuration (une charte restée à ses couleurs d'origine, sans entité, logo ni bas de page, n'est pas reprise). À chaque mise à jour, si aucune charte n'est marquée par défaut, la première (rang, puis numéro) le devient (`install/update_323_330.php`). |
 | `glpi_plugin_rp_cridetails` | Un document produit : ticket, document GLPI, `type` (0 fiche, 1 rapport d'intervention, 2 hotline, 3 atelier), signataire, mail, envoi, date, auteur, tâche liée (`id_task`), entité ; `name`, colonne calculée (ticket, type, signataire), lue par les listes natives de GLPI. |
 | `glpi_plugin_rp_dataclient` | Coordonnées du client corrigées dans une fenêtre, par ticket (société, adresse, ville, code postal, téléphone, mail, numéro de série). |
@@ -25,12 +25,12 @@ nav_order: 2
 | `glpi_plugin_rp_hotlinetogenerates`, `glpi_plugin_rp_reporttogenerates` | **Vues** SQL des deux listes *Rapports à générer* (une ligne par ticket). Créées à l'installation, recréées quand leur définition change (empreinte gardée dans `glpi_configs`, contexte `plugin:rp`, clés `togen_view_<type>`), retirées à la désinstallation. L'interrupteur du module : clé `module_togenerate` du même contexte (absente : allumé). |
 
 La signature à distance range ses réglages dans `glpi_configs`, contexte `plugin:esign`, **commun avec le plugin
-Gestion** (modèles de mail, délais, domaines exclus des propositions de mail client) ; l'interrupteur du module est
+Gestion** (modèles de mail `tpl_request`, `tpl_code`, `tpl_copy`, `tpl_notice`, délais, domaines exclus des propositions de mail client) ; l'interrupteur du module est
 propre à chaque plugin (`enabled_rp`, `enabled_gestion` ; l'ancien `enabled` commun n'est plus lu qu'en repli). Les
 interrupteurs des modules **Rapports** (`module_reports`) et **Rapports à générer** (`module_togenerate`) sont dans
 le contexte `plugin:rp`. Elle crée le droit
-`plugin_rp_esign` et deux modèles de notification (*Signature à distance : demande de signature*, *… : code de
-validation*, commentaire *Created by the plugin esign*).
+`plugin_rp_esign` et quatre modèles de notification (*Signature à distance : demande de signature*, *… : code de
+validation*, *… : copie des documents signés*, *… : avis au technicien*, commentaire *Created by the plugin esign*).
 
 Le droit `plugin_rp_esign` porte quatre cases (3.3.6) : lecture (suivre les demandes), création (envoyer / relancer /
 annuler depuis le ticket), mise à jour (relancer et annuler en masse), purge (supprimer depuis la liste toute demande
@@ -44,8 +44,21 @@ Les documents liés à un rapport sont des liens natifs : `glpi_documents_items`
 `document_types`. Le PDF joint au mail est rattaché à `PluginRpMailDocument` (même table, même numéro, jamais affiché) :
 la file de GLPI joint tous les documents de l'objet qu'on lui donne (`itemtype_trigger`), elle ne trouve là que le PDF.
 
-Le plugin crée aussi le gabarit de notification **Rapport PDF** (commentaire *Created by the plugin RP*), supprimé à
+Le plugin crée aussi le modèle de notification **Rapport PDF** (commentaire *Created by the plugin RP*), supprimé à
 la désinstallation.
+
+### Modèles de mails
+
+`PluginRpConfig::mailDefs()` décrit les modèles du plugin (sujet, HTML, texte, `previous`) ; `allMailDefs()` y ajoute ceux de la
+signature à distance (`PluginRpProof::mailDefs()`). La présentation vient de `PluginRpMailtemplate`. À chaque installation ou mise à
+jour, `PluginRpConfig::installMailTemplates()` :
+
+- crée un modèle qui manque, reconnu par son nom et son commentaire (*Created by the plugin RP*) ;
+- remplace sur place, sans changer son numéro, un modèle encore dans un texte livré avant. Ces textes ne sont pas dans
+  le code : `previous` garde leur empreinte (`PluginRpMailtemplate::fingerprint()`, SHA-1 du sujet et du HTML sans espaces) ;
+- laisse tel quel tout autre texte.
+
+**Changer un texte livré** : ajouter d'abord l'empreinte du texte en place à `previous`, puis le modifier.
 
 ## Fichiers
 

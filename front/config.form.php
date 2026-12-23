@@ -11,6 +11,11 @@ Session::checkRight('config', UPDATE);
 
 $config = new PluginRpConfig();
 
+// Carte « Modèles de mails » : reprendre le texte du plugin.
+if (PluginRpMailtemplate::handlePost(PluginRpConfig::allMailDefs())) {
+   Html::back();
+}
+
 // GLPI 12 : la protection CSRF est assurée par le noyau (en-têtes Sec-Fetch-Site / Origin), sans jeton.
 if (isset($_POST['update'])) {
    PluginRpAccess::saveFromPost($_POST);

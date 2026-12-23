@@ -1,5 +1,21 @@
 # Journal des changements
 
+## 3.3.10 — 2026-12-23
+
+Tous les mails du plugin ont la même présentation, simple et neutre : ni logo ni nom de société. Vous les ajoutez dans
+chaque modèle (voir *Configuration du plugin*).
+
+- **Mise à jour** : un modèle que vous n'avez jamais modifié reçoit le nouveau texte, sans changer de numéro. Un modèle
+  modifié est gardé tel quel.
+- **Carte « Modèles de mails »**, en bas de la configuration : l'état de chaque modèle, et le bouton **Reprendre le
+  nouveau modèle** pour ceux que vous aviez modifiés.
+- **Signature à distance** : la copie des documents signés et l'avis au technicien ont maintenant leur modèle.
+- Une image placée dans un modèle s'affiche chez le client, même quand le mail part en direct.
+- Mail du rapport : une vraie version texte, la date au format jour/mois/année, et les accents acceptés dans le nom et
+  l'adresse du client. Modèle absent ou vide : le texte d'origine part.
+
+Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
+
 ## 3.3.9 — 2026-12-10
 
 Les paramètres des rapports, de la signature, de l’envoi et des accès sont présentés dans des cartes. Les modules s’activent avec des cases à cocher.
