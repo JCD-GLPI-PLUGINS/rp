@@ -20,7 +20,7 @@ son rapport existe.
 
 | Sous-onglet | Tickets listés | À l'ouverture |
 |---|---|---|
-| **Rapports hotline** | Résolus ou clos, qui ont consommé du crédit (plugin *Crédit*), sans rapport hotline. | Plus d'un crédit consommé sur un crédit *à Mettre en facturation* ; catégories *EASI SUPPORT* quand cette entité existe ; dernières clôtures d'abord. |
+| **Rapports hotline** | Résolus ou clos, qui ont consommé du crédit (plugin *Crédit*), sans rapport hotline. | Plus d'un crédit consommé, sur le crédit et dans les catégories choisis par l'administrateur ; dernières clôtures d'abord. |
 | **Rapports d'intervention** | Résolus ou clos, avec au moins une tâche, sans rapport d'intervention ni rapport hotline, et sans crédit consommé. | Résolus depuis trois mois ; dernières résolutions d'abord. |
 
 Un ticket qui a consommé du crédit est donc dans le premier sous-onglet, pas dans le second. Le sous-onglet

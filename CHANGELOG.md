@@ -13,8 +13,10 @@ plugin, rien ne change.
 - **API** : `ticket_generate` et `ticket_sign` répondent 403 `controle_depart` avec une phrase à montrer.
 - Signature à distance : une relance à la main est refusée, avec sa raison, tant que le document n'est pas prêt.
 - `ticket_sign` en mode `auto` : quand le rapport seul est refusé par Contrôle départ, c'est cette raison qui est rendue.
+- **Rapports hotline à générer** : le crédit et les catégories proposés à l'ouverture se règlent dans la configuration. Vos
+  critères actuels sont repris.
 
-**Mise à jour** : deux colonnes s'ajoutent. Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
+**Mise à jour** : quatre colonnes s'ajoutent. Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
 
 ## 3.3.11 — 2026-12-25
 

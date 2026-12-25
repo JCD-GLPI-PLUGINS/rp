@@ -119,7 +119,7 @@ class PluginRpCharte {
        * La première version comparait le nom de l'entité de la charte aux
        * segments du chemin complet de l'entité du ticket. C'était faux :
        * `Entity` étend `CommonTreeDropdown`, donc `Dropdown::getDropdownName()`
-       * renvoie le CHEMIN COMPLET (« Root entity > EASI SUPPORT ») et non le
+       * renvoie le CHEMIN COMPLET (« Entité racine > Agence ») et non le
        * nom court — la comparaison ne pouvait aboutir que pour une entité
        * racine. Toutes les autres retombaient silencieusement sur la charte par
        * défaut : les PDF restaient habillés, mais le rattachement par entité ne
