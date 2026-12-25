@@ -49,6 +49,25 @@ Champs principaux de `ticket_generate` : `ticket_id`, `document_type`, `signatur
 `signer_name`, `signer_email`, `users_id_tech`, `task_ids`, `followup_ids`, `include_followups`, `description`.
 Pour le rapport d'atelier, les suivis et le temps total (`show_total_time`) ne s'impriment que si l'appel les demande.
 
+### Plusieurs numéros de série
+
+`materiels` (facultatif, rapport d'atelier et rapport d'intervention) est une liste : un numéro de série, ou un objet
+`{"numero_serie": "…", "marque": "…", "modele": "…", "type": "…"}`, seul `numero_serie` étant obligatoire. Une à 100
+lignes, 255 caractères par valeur ; un numéro répété ne compte qu'une fois.
+
+```json
+{"ticket_id":40,"document_type":"preparation_report",
+ "materiels":["5CG0000EX1",{"numero_serie":"5CG0000EX2","marque":"Exemple","modele":"Portable 14"}]}
+```
+
+- **Rapport d'atelier** : la liste remplace celle du ticket. Sans `materiels`, la liste enregistrée est reprise.
+- **Rapport d'intervention** : la liste s'ajoute à celle du rapport d'atelier, s'il y en a un, sans rien en retirer. Sans
+  `materiels`, le PDF n'a pas de rubrique *Matériel*, comme avant.
+- Liste vide ou mal formée, ou autre type de document : réponse 422 `invalid_materiels`, avec la raison dans `message`.
+  Rien n'est enregistré.
+
+`serialnumber` reste accepté, avec le même effet qu'avant (fiche de prise en charge).
+
 Erreurs les plus fréquentes : `missing_ticket_id`, `invalid_document_type`, `ticket_not_found`, et
 `generate_not_persisted` quand la génération a été refusée (rien n'est enregistré).
 

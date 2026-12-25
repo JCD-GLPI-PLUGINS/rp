@@ -1,5 +1,25 @@
 # Journal des changements
 
+## 3.3.11 — 2026-12-25
+
+Un ticket peut porter **plusieurs numéros de série**, un par PC, chacun avec sa marque et son modèle.
+
+- **Rapport d'atelier et rapport d'intervention** : tous les numéros trouvés dans le ticket sont proposés (fiche de
+  prise en charge, matériels associés, formulaire, texte). Le technicien confirme, ajoute (**Ajouter un PC**) ou retire.
+- **Douchette** : la touche Entrée passe à la ligne suivante et n'envoie jamais le formulaire. Un numéro déjà saisi est
+  signalé tout de suite.
+- La marque affichée est toujours celle du même PC. Un numéro d'inventaire est signalé : il faut scanner le vrai numéro.
+- Un numéro retiré, par exemple celui d'un écran, ne revient pas tout seul.
+- **PDF** : une ligne par PC, avec l'en-tête répété sur chaque page. Un seul PC : même présentation qu'avant.
+- **Le client repart avec** : le numéro de série est obligatoire, comme sur le rapport d'atelier.
+- **Rapport d'intervention après l'atelier** : il complète la liste de l'atelier et n'en retire rien. Un numéro corrigé
+  remplace le sien.
+- **Rapports à générer**, en masse : personne n'a relu les numéros, la liste du ticket ne change donc pas.
+- **API `ticket_generate`** : nouveau champ `materiels` (facultatif).
+- Le bouton **Scanner / Rechercher** trouve un ticket par n'importe lequel de ses numéros.
+
+**Mise à jour** : une table s'ajoute, et les numéros déjà saisis y sont repris. Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
+
 ## 3.3.10 — 2026-12-23
 
 Tous les mails du plugin ont la même présentation, simple et neutre : ni logo ni nom de société. Vous les ajoutez dans

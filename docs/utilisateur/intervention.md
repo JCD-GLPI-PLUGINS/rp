@@ -23,7 +23,10 @@ ou le bandeau **Étape suivante**. Sur le téléphone : le bouton flottant du ti
 ![La fenêtre du rapport d'intervention](../images/rapport_formulaire.png)
 
 - **Type de rapport** : la charte du PDF.
-- **Matériel** : numéro de série et marque / modèle, facultatifs ici ; remplis d'avance quand le plugin les trouve.
+- **Matériel** : une ligne par PC (numéro de série, marque, modèle), remplie d'avance quand le plugin les trouve.
+  Facultatif, sauf quand la fenêtre vient du rapport d'atelier (**Le client repart avec**) : le PC est là, son numéro est
+  alors obligatoire. Pour scanner, ajouter ou retirer des lignes, voir [Plusieurs PC](atelier.md#plusieurs-pc). Si le
+  ticket a déjà un rapport d'atelier, les PC saisis ici s'ajoutent à sa liste ; ils n'en retirent aucun.
 - **Description du Problème** : la description du ticket. **Visible dans le rapport** l'imprime sur le PDF.
 - **Tâche N°1, N°2…** : chaque tâche du ticket, avec sa date et son auteur. **Visible dans le rapport** décide si elle
   figure sur le PDF. Une tâche **Privée** (cadenas rouge) n'est pas cochée d'office : ne la cochez que si le client
