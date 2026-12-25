@@ -118,6 +118,30 @@ class PluginRpMateriel {
    }
 
    /**
+    * Tickets dont un rapport porte ce numéro. Lu par le plugin Contrôle départ.
+    *
+    * @return int[]
+    */
+   static function ticketsDuNumero(string $serial): array {
+      global $DB;
+
+      $serial = self::key($serial);
+      if ($serial === '' || !self::ready()) {
+         return [];
+      }
+      // Tapé avec une espace dans le rapport, ou sans : le même numéro.
+      $rows = $DB->request([
+         'SELECT'   => 'tickets_id',
+         'DISTINCT' => true,
+         'FROM'     => 'glpi_plugin_rp_materiels',
+         'WHERE'    => [new \Glpi\DBAL\QueryExpression("REPLACE(`serial`, ' ', '') = " . $DB->quote($serial))],
+         'ORDER'    => 'tickets_id DESC',
+         'LIMIT'    => 50,
+      ]);
+      return array_map('intval', array_column(iterator_to_array($rows, false), 'tickets_id'));
+   }
+
+   /**
     * Un seul champ servait à tous les PC d'un ticket : « 5CG0000EX1 / 5CG0000EX2 ». Une ligne par numéro.
     *
     * Découpé seulement quand le champ ne contient QUE des numéros : un commentaire écrit à côté ne doit pas se perdre.
