@@ -8,6 +8,7 @@
  *    touche pas ;
  *  - champs d'avant (`prep_serial`, `rp_serial`) toujours compris : une signature hors ligne les envoie encore ;
  *  - rapport d'intervention après un rapport d'atelier : il ajoute, il ne retire pas ;
+ *  - tickets d'un numéro, pour Contrôle départ : avec ou sans espace, jamais une partie du numéro ;
  *  - API : liste contrôlée avant tout ;
  *  - mise à jour : numéros déjà saisis repris une seule fois.
  *
@@ -315,6 +316,16 @@ $t = $ticket('<p>Lot</p>');
 $many = array_map(static fn(int $i): string => sprintf('LOT%05d', $i), range(1, 30));
 PluginRpMateriel::saveForTicket($t, PluginRpMateriel::cleanList($many));
 $check('trente numéros : tous, dans l\'ordre', $serials(PluginRpMateriel::getForTicket($t)) === $many);
+
+// Pour Contrôle départ : quels tickets portent ce numéro ?
+$t = $ticket('<p>Numéro tapé avec une espace</p>');
+$DB->insert('glpi_plugin_rp_materiels', ['tickets_id' => $t, 'serial' => '5CG 0000ZX9']);
+$u = $ticket('<p>Le même, sans espace</p>');
+PluginRpMateriel::saveForTicket($u, PluginRpMateriel::cleanList(['5CG0000ZX9', 'AUTRE00001']));
+$check('ticketsDuNumero() : avec ou sans espace, le plus récent d\'abord', PluginRpMateriel::ticketsDuNumero('5cg0000zx9') === [$u, $t]
+    && PluginRpMateriel::ticketsDuNumero(' 5CG 0000ZX9 ') === [$u, $t], PluginRpMateriel::ticketsDuNumero('5CG0000ZX9'));
+$check('ticketsDuNumero() : le numéro entier, jamais une partie', PluginRpMateriel::ticketsDuNumero('5CG0000ZX') === [] && PluginRpMateriel::ticketsDuNumero('%') === []
+    && PluginRpMateriel::ticketsDuNumero('') === []);
 
 // --- API --------------------------------------------------------------------------------------------------------
 [$rows, $error] = PluginRpMateriel::fromApi(['ABC1234', ['numero_serie' => 'DEF5678', 'marque' => 'HP', 'modele' => 'ProBook']]);
