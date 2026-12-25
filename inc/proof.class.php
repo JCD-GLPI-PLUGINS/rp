@@ -1586,9 +1586,15 @@ class PluginRpProof extends CommonDBTM {
             . "function g(on){for(i=0;i<s.length;i++){s[i].disabled=on;s[i].style.opacity=on?'.45':'';s[i].style.filter=on?'grayscale(1)':'';s[i].style.cursor=on?'not-allowed':'';}}"
             . "g(true);"
             . "b.innerHTML='<span class=\\'spinner-border spinner-border-sm me-1\\' role=\\'status\\'></span>Envoi en cours…';"
-            . "fetch(f.getAttribute('action'),{method:'POST',body:d,credentials:'same-origin'})"
-            . ".then(function(r){if(!r.ok){throw new Error(r.status);}window.location.reload();})"
-            . ".catch(function(){g(false);b.innerHTML=h;b.removeAttribute('data-busy');alert(" . json_encode($fail) . ");});"
+            . "fetch(f.getAttribute('action'),{method:'POST',body:d,credentials:'same-origin',headers:{'X-Requested-With':'fetch'}})"
+            // Refus de Contrôle départ : sa phrase, et un nouveau jeton pour l'essai suivant. Autre échec : comme avant.
+            . ".then(function(r){if(r.ok){window.location.reload();return;}return r.json().catch(function(){return{};}).then(function(j){"
+            . "var e=new Error(r.status);e.cd=j&&j.error==='controle_depart'?j:null;throw e;});})"
+            . ".catch(function(e){g(false);b.innerHTML=h;b.removeAttribute('data-busy');"
+            . "if(e&&e.cd&&e.cd.csrf){var t=document.querySelector('meta[property=\"glpi:csrf_token\"]');if(t){t.setAttribute('content',e.cd.csrf);}"
+            . "f.querySelectorAll('[name=_glpi_csrf_token]').forEach(function(i){i.value=e.cd.csrf;});}"
+            . "if(e&&e.cd&&window.ControleDepart&&ControleDepart.refus(f,e.cd.message)){return;}"
+            . "alert(e&&e.cd?e.cd.message:" . json_encode($fail) . ");});"
             . "return false;";
       return '<button type="submit" name="esign_remote" value="1" formnovalidate class="btn btn-outline-secondary"' . $style
            . ' title="Le client reçoit un lien à cette adresse, confirme par un code, lit le document et le signe."'
@@ -1776,9 +1782,10 @@ class PluginRpProof extends CommonDBTM {
     * laissés de côté avec la raison.
     *
     * @param int[] $tickets
+    * @param bool  $handover rapport d'intervention : il vaut remise du PC, Contrôle départ peut l'arrêter
     * @return array{groups: array<string, int[]>, skipped: array<string, string>}
     */
-   static function ticketsPlan(array $tickets): array {
+   static function ticketsPlan(array $tickets, bool $handover = false): array {
       $groups  = [];
       $skipped = [];
       foreach (array_unique(array_map('intval', $tickets)) as $tid) {
@@ -1792,6 +1799,10 @@ class PluginRpProof extends CommonDBTM {
          }
          if (self::pendingOnTicket($tid)) {
             $skipped['Ticket ' . $tid] = 'une demande attend déjà la réponse du client';
+            continue;
+         }
+         if ($handover && ($why = PluginRpDepart::blocage($tid, false)) !== '') {
+            $skipped['Ticket ' . $tid] = $why;
             continue;
          }
          $mail = self::requesterEmail($tid);
@@ -2232,6 +2243,38 @@ class PluginRpProof extends CommonDBTM {
       return in_array((string)($r['status'] ?? ''), ['pending', 'opened', 'verified'], true);
    }
 
+   /** Contrôle départ : demandes dont un PC attend sa validation, déjà regardées par cette page. */
+   private static array $waiting = [];
+
+   /**
+    * Contrôle départ : le PC n'est pas encore validé, le document n'est pas à signer maintenant. Le lien resservira. Pour
+    * un envoi groupé : vrai quand tous les documents encore à signer attendent.
+    */
+   private static function waiting(array $r): bool {
+      $id = (int)$r['id'];
+      if (!isset(self::$waiting[$id])) {
+         if ((string)($r['kind'] ?? '') === self::GROUP_KIND) {
+            $open = array_filter(self::groupKids($id), self::isOpen(...));
+            self::$waiting[$id] = $open !== [] && array_filter($open, static fn(array $k): bool => !self::waiting($k)) === [];
+         } else {
+            self::$waiting[$id] = self::isOpen($r) && PluginRpDepart::demandeBloquee($r);
+         }
+      }
+      return self::$waiting[$id];
+   }
+
+   /** Contrôle départ : pourquoi cette demande ne se relance pas encore. Vide : rien ne l'empêche. */
+   static function reminderRefusal(int $id): string {
+      global $DB;
+      $r = $DB->request(['FROM' => self::T_REQUEST, 'WHERE' => ['id' => $id]])->current();
+      if ($r && (int)($r['group_id'] ?? 0) > 0) {
+         return self::reminderRefusal((int)$r['group_id']);
+      }
+      return $r && self::waiting($r)
+         ? "Pas de relance pour l'instant : un PC attend encore sa validation (Contrôle départ). Le lien déjà envoyé fonctionnera dès qu'il sera validé."
+         : '';
+   }
+
    /** Documents d'une enveloppe, dans l'ordre d'envoi (hors préparation). */
    private static function groupKids(int $env_id): array {
       global $DB;
@@ -2358,7 +2401,9 @@ class PluginRpProof extends CommonDBTM {
       if ($r && (int)($r['group_id'] ?? 0) > 0) {
          return self::sendLink((int)$r['group_id'], $reminder);
       }
-      if (!$r || !in_array($r['status'], ['pending', 'opened', 'verified'], true)) {
+      // Pas de relance vers un document qui ne se signe pas encore (Contrôle départ) : l'ancien lien resservira.
+      if (!$r || !in_array($r['status'], ['pending', 'opened', 'verified'], true) || ($reminder && self::waiting($r))) {
+         self::$last_url = '';
          return false;
       }
       $token = bin2hex(random_bytes(32));
@@ -2729,6 +2774,13 @@ class PluginRpProof extends CommonDBTM {
          return;
       }
 
+      // PC pas encore validé : page d'attente, sans raison ni nom. Un client qui vient de signer est toujours entendu.
+      $answers = $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['sign', 'refuse'], true) && self::hasAccess($r);
+      if ($open && !$answers && self::waiting($r)) {
+         self::render('Document pas encore prêt', '<p>Ce document n\'est pas encore prêt à être signé. Rouvrez ce lien un peu plus tard : il reste valable.</p>');
+         return;
+      }
+
       if ($open && empty($r['date_opened'])) {
          $DB->update(self::T_REQUEST, [
             'date_opened' => self::now(),
@@ -2939,7 +2991,7 @@ class PluginRpProof extends CommonDBTM {
       $kid  = $kids[$n] ?? null;
 
       if ($action === 'doc') {
-         $docs = $kid ? (array)json_decode((string)$kid['docs'], true) : [];
+         $docs = $kid && !self::waiting($kid) ? (array)json_decode((string)$kid['docs'], true) : [];
          $d    = (int)($_GET['d'] ?? 0);
          $path = isset($docs[$d]) ? self::requestDir((int)$kid['id']) . '/' . basename((string)$docs[$d]['file']) : '';
          if ($path === '' || !is_file($path)) {
@@ -3025,7 +3077,7 @@ class PluginRpProof extends CommonDBTM {
       $count = count($kids);
       for ($i = 1; $i <= $count; $i++) {
          $j = (($from + $i) % $count + $count) % $count;
-         if (self::isOpen($kids[$j])) {
+         if (self::isOpen($kids[$j]) && !self::waiting($kids[$j])) {
             return $j;
          }
       }
@@ -3046,8 +3098,8 @@ class PluginRpProof extends CommonDBTM {
       foreach ($kids as $i => $k) {
          $s = (string)$k['status'];
          // Classes préfixées « g- » : « ok » est déjà le grand rond vert de la page de fin.
-         [$cls, $ico, $tag] = self::isOpen($k) ? ['g-todo', '&#8226;', 'À signer']
-            : ($s === 'signed' ? ['g-ok', '&#10003;', 'Signé'] : ($s === 'refused' ? ['g-no', '&#10005;', 'Refusé'] : ['g-off', '&#8211;', self::statusLabel($s)]));
+         [$cls, $ico, $tag] = self::waiting($k) ? ['g-off', '&#8230;', 'Pas encore prêt'] : (self::isOpen($k) ? ['g-todo', '&#8226;', 'À signer']
+            : ($s === 'signed' ? ['g-ok', '&#10003;', 'Signé'] : ($s === 'refused' ? ['g-no', '&#10005;', 'Refusé'] : ['g-off', '&#8211;', self::statusLabel($s)])));
          $menu .= '<a class="gitem ' . $cls . ($i === $n ? ' cur' : '') . '" href="' . self::h(self::selfUrl($token, '&n=' . $i)) . '"'
                 . ($i === $n ? ' aria-current="page"' : '') . '><span class="gico" aria-hidden="true">' . $ico . '</span>'
                 // Noms de fichier longs (« BL208110_CABINETDEMO ») : coupés après le « _ », pas au milieu d'un mot.
@@ -3072,7 +3124,12 @@ class PluginRpProof extends CommonDBTM {
          $k    = $kids[$n];
          $next = self::nextOpen($kids, $n);
          $main = '<div class="gpos muted small">Document ' . ($n + 1) . ' sur ' . $total . '</div>';
-         if (self::isOpen($k)) {
+         if (self::waiting($k)) {
+            $main .= '<p>Ce document n\'est pas encore prêt à être signé. Rouvrez ce lien un peu plus tard : il reste valable.</p>';
+            if ($next !== $n && isset($kids[$next]) && self::isOpen($kids[$next])) {
+               $main .= '<a class="primary" href="' . self::h(self::selfUrl($token, '&n=' . $next)) . '">Document suivant à signer</a>';
+            }
+         } elseif (self::isOpen($k)) {
             foreach ((array)json_decode((string)$k['docs'], true) as $j => $d) {
                $main .= '<div class="pdfbox"><div class="pdfhead">' . self::h((string)$d['label']) . '</div>'
                       . '<div class="pdf" data-pdf="' . self::h(self::selfUrl($token, '&a=doc&n=' . $n . '&d=' . (int)$j)) . '"><p class="muted center">Chargement du document…</p></div></div>';
@@ -3521,7 +3578,8 @@ class PluginRpProof extends CommonDBTM {
          }
          $days  = (int)floor((strtotime($now) - strtotime((string)$r['date_creation'])) / DAY_TIMESTAMP);
          $count = (int)$r['reminders'];
-         if ($count < $max && $days >= ($count + 1) * $every) {
+         // Pas de relance vers un document qui ne se signe pas encore (Contrôle départ) : elle partira ensuite.
+         if ($count < $max && $days >= ($count + 1) * $every && !self::waiting($r)) {
             $DB->update(self::T_REQUEST, ['reminders' => $count + 1], ['id' => $id]);
             self::sendLink($id, true);
             $done++;

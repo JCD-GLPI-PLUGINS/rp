@@ -1,6 +1,6 @@
 <?php
 
-define('PLUGIN_RP_VERSION', '3.3.11');
+define('PLUGIN_RP_VERSION', '3.3.12');
 
 /**
  * Révision des fichiers JS/CSS.
@@ -12,7 +12,7 @@ define('PLUGIN_RP_VERSION', '3.3.11');
  *
  * À incrémenter à chaque modification d'un fichier de public/js ou public/css.
  */
-define('PLUGIN_RP_ASSETS_REV', '85');
+define('PLUGIN_RP_ASSETS_REV', '86');
 $_SESSION['PLUGIN_RP_VERSION'] = PLUGIN_RP_VERSION;
 
 // Minimal GLPI version,
@@ -425,6 +425,10 @@ function plugin_init_rp() {
        * en cron, en ligne de commande ou sans utilisateur.
        */
       $PLUGIN_HOOKS['item_add']['rp'] = ['Ticket' => ['PluginRpMobilelink', 'onTicketAdd']];
+
+      // Contrôle départ : un PC validé peut libérer une livraison ; plugin retiré, rien ne doit rester en attente.
+      $PLUGIN_HOOKS['controledepart_ticket']['rp'] = ['PluginRpDepart', 'ticketChange'];
+      $PLUGIN_HOOKS['post_plugin_disable']['rp'] = $PLUGIN_HOOKS['post_plugin_uninstall']['rp'] = ['PluginRpDepart', 'pluginRetire'];
 
       if(Session::getLoginUserID() && PluginRpAccess::canUseAny(['rapport_tech', 'fiche', 'preparation', 'rapport_hotline'], CREATE)){
          if(Session::haveRight("plugin_rp_Signature", CREATE) && Session::haveRight("plugin_rp_Signature", READ)){

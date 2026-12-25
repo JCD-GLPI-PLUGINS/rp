@@ -250,6 +250,12 @@ function plugin_rp_install() {
       update_3310_3311();
    }
 
+   // update 3.3.12 : lien avec Contrôle départ (livraison créée à la validation).
+   if ($DB->tableExists("glpi_plugin_rp_configs") && version_compare(PLUGIN_RP_VERSION, '3.3.11', '>')) {
+      include_once(PLUGIN_RP_DIR . "/install/update_3311_3312.php");
+      update_3311_3312();
+   }
+
    // Modèle du mail au client : créé s'il manque, mis au texte actuel s'il n'a jamais été modifié.
    PluginRpConfig::installMailTemplates();
 

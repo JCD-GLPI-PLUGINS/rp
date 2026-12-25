@@ -37,6 +37,146 @@ class PluginRpTicketActions {
     */
    const LIVRAISON_MARQUEUR = 'Matériel à livrer au client.';
 
+   /** Groupe des livreurs, 0 quand la livraison n'est pas utilisée. */
+   static function groupeLivraison(): int {
+      return (int)(PluginRpConfig::getInstance()->fields['groups_id_livraison'] ?? 0);
+   }
+
+   /**
+    * Tâche de livraison d'un ticket, une seule fois : le groupe des livreurs prend le ticket, les autres intervenants le
+    * quittent. Appelée à la fin du rapport d'atelier, ou à la validation des PC par Contrôle départ.
+    *
+    * Aucun groupe de livraison configuré : RIEN ne se passe, et rien n'est dit. L'absence de groupe est le moyen de
+    * désactiver ce mécanisme, pas un oubli à signaler.
+    *
+    * @param int $users_id auteur de la tâche : le technicien du rapport
+    */
+   static function creerLivraison(int $tickets_id, int $users_id): void {
+      global $DB;
+
+      $message = static fn(string $text, int $type) => Session::addMessageAfterRedirect($text, true, $type);
+
+      $livraison_group = self::groupeLivraison();
+
+      /*
+       * Une seule tâche de livraison par ticket, quel que soit son état.
+       *
+       * La reconnaître à `state = TODO` ne suffisait pas : une fois la livraison
+       * faite et la tâche passée à « terminé », régénérer le rapport d'atelier en
+       * recréait une — le ticket serait retourné indéfiniment dans la file des
+       * livreurs. On cherche donc la trace du texte, indépendamment de l'état.
+       */
+      $livraison_existe = false;
+      if ($livraison_group > 0) {
+         $livraison_existe = countElementsInTable('glpi_tickettasks', [
+            'tickets_id'     => $tickets_id,
+            'groups_id_tech' => $livraison_group,
+            'content'        => ['LIKE', '%' . PluginRpTicketActions::LIVRAISON_MARQUEUR . '%'],
+         ]) > 0;
+      }
+
+      if ($livraison_group > 0 && !$livraison_existe) {
+         $livraison_task = new TicketTask();
+         $livraison_ok = $livraison_task->add([
+            'tickets_id'     => $tickets_id,
+            'users_id'       => $users_id,
+            'groups_id_tech' => $livraison_group,
+            // Pas d'addslashes() : GLPI échappe lui-même à l'écriture, et le
+            // doubler stockait des antislashs littéraux, visibles dans la
+            // timeline du ticket. Le texte sert aussi de marqueur d'unicité.
+            'content'        => PluginRpTicketActions::LIVRAISON_MARQUEUR,
+            'state'          => Planning::TODO,
+            'actiontime'     => 0,
+            'is_private'     => 1,
+         ]);
+
+         if ($livraison_ok) {
+            // Le groupe devient intervenant du ticket, et le ticket passe en
+            // « attribué » : c'est ce qui le fait remonter dans leur file.
+            $group_ticket = new Group_Ticket();
+            if (!countElementsInTable('glpi_groups_tickets', [
+                  'tickets_id' => $tickets_id,
+                  'groups_id'  => $livraison_group,
+                  'type'       => CommonITILActor::ASSIGN,
+               ])) {
+               $group_ticket->add([
+                  'tickets_id' => $tickets_id,
+                  'groups_id'  => $livraison_group,
+                  'type'       => CommonITILActor::ASSIGN,
+               ]);
+            }
+
+            /*
+             * Le ticket CHANGE DE MAIN : il appartient désormais au groupe des
+             * livreurs, et à lui seul.
+             *
+             * Sans ce retrait, le technicien d'atelier restait attribué à un
+             * dossier dont il n'a plus la charge : le ticket encombrait sa file
+             * pendant que les livreurs le voyaient aussi, et plus personne ne
+             * savait qui devait agir.
+             *
+             * Retrait fait APRÈS l'ajout du groupe : le ticket n'est à aucun
+             * moment sans intervenant, ce qui aurait pu le faire retomber en
+             * « nouveau » sous certaines configurations.
+             *
+             * Ne touche QUE les intervenants : le demandeur et les observateurs
+             * restent en place — le premier est le client lui-même. Les
+             * fournisseurs aussi : un sous-traitant engagé sur le dossier n'a
+             * rien à voir avec la livraison, et son retrait perdrait
+             * l'information sans rien apporter.
+             */
+            $retires = [];
+
+            $livraison_user = new Ticket_User();
+            foreach ($DB->request([
+               'SELECT' => ['id', 'users_id'],
+               'FROM'   => 'glpi_tickets_users',
+               'WHERE'  => ['tickets_id' => $tickets_id, 'type' => CommonITILActor::ASSIGN],
+            ]) as $row) {
+               if ($livraison_user->delete(['id' => (int)$row['id']])) {
+                  $retires[] = getUserName((int)$row['users_id']);
+               }
+            }
+
+            $livraison_autre_groupe = new Group_Ticket();
+            foreach ($DB->request([
+               'SELECT' => ['id', 'groups_id'],
+               'FROM'   => 'glpi_groups_tickets',
+               'WHERE'  => [
+                  'tickets_id' => $tickets_id,
+                  'type'       => CommonITILActor::ASSIGN,
+                  'NOT'        => ['groups_id' => $livraison_group],
+               ],
+            ]) as $row) {
+               if ($livraison_autre_groupe->delete(['id' => (int)$row['id']])) {
+                  $retires[] = Dropdown::getDropdownName('glpi_groups', (int)$row['groups_id']);
+               }
+            }
+
+            $ticket = new Ticket();
+            if ($ticket->getFromDB($tickets_id) && (int)$ticket->fields['status'] === Ticket::INCOMING) {
+               $ticket->update(['id' => $tickets_id, 'status' => Ticket::ASSIGNED]);
+            }
+
+            $message(__('Tâche de livraison créée et ticket attribué au groupe.', 'rp'), INFO);
+
+            // Dit à voix haute : une réattribution silencieuse laisserait le
+            // technicien croire qu'il a toujours le dossier.
+            if (count($retires) > 0) {
+               $message(
+                  sprintf(
+                     __('Retiré des intervenants du ticket : %s', 'rp'),
+                     implode(', ', $retires)
+                  ),
+                  INFO
+               );
+            }
+         } else {
+            $message(__("Échec de la création de la tâche de livraison.", 'rp'), WARNING);
+         }
+      }
+   }
+
    /**
     * Nombre de tâches d'un ticket, AU SENS DES RAPPORTS.
     *
@@ -309,6 +449,18 @@ class PluginRpTicketActions {
          $notice = sprintf(__('Bon de livraison %s déjà signé.', 'rp'), $bl['name']);
       }
 
+      // Contrôle départ : un PC pas encore validé. Les signatures restent proposées, leur fenêtre dit ce qu'il manque.
+      $depart  = PluginRpDepart::etat($ticket_id);
+      $blocked = $depart !== null && !$depart['autorise'];
+      if ($blocked) {
+         foreach ($actions as $i => $action) {
+            if (in_array($action['key'], ['combined', 'bl', 'rapport'], true)) {
+               $actions[$i] = ['hint' => __('PC pas encore validé', 'rp'), 'primary' => false, 'bloque' => true] + $action;
+            }
+         }
+         $notice = trim($notice . ' ' . $depart['message']);
+      }
+
       /*
        * Étape suivante recommandée.
        *
@@ -365,6 +517,12 @@ class PluginRpTicketActions {
          if (!$state['prise_en_charge'] && !$state['atelier']) {
             $chain[] = 'prise_en_charge';
          }
+      }
+      // Contrôle à faire ou à refaire : c'est le rapport d'atelier. PC en attente de validation : rien à proposer ici.
+      if ($depart !== null && $depart['a_faire']) {
+         $chain[] = 'preparation';
+      }
+      if (!$concluded && !$blocked) {
          /*
           * PRIORITÉ. L'atelier n'est l'étape suivante que pour qui n'a PAS le
           * droit officiel du rapport d'intervention : pour les autres,
@@ -392,7 +550,7 @@ class PluginRpTicketActions {
        * bandeau vide, faute de quoi le seul travail visible du ticket ne serait
        * annoncé nulle part.
        */
-      if ($bl !== null && $bl['signed'] === 0) {
+      if ($bl !== null && $bl['signed'] === 0 && !$blocked) {
          $chain[] = 'bl';
       }
 

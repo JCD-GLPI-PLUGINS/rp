@@ -162,6 +162,7 @@ $gestion_bl_id    = 0;   // point d'entree du formulaire : le plus ancien bon no
 $gestion_names    = [];  // libelles, dans l'ordre d'affichage
 $gestion_unsigned = 0;
 $gestion_total    = 0;
+$gestion_todo     = [];  // bons non signés
 
 if ($gestion_active) {
    foreach ($DB->request([
@@ -176,6 +177,7 @@ if ($gestion_active) {
       $gestion_names[] = ($bl_label !== '') ? $bl_label : ('#' . (int)$bl_row['id']);
       if ((int)$bl_row['signed'] !== 1) {
          $gestion_unsigned++;
+         $gestion_todo[] = (int)$bl_row['id'];
          // Tri `id DESC` : le dernier non signe rencontre est le PLUS ANCIEN,
          // celui qui attend depuis le plus longtemps. Meme regle que le
          // bouton flottant (ajax/ticket_actions.php).
@@ -334,6 +336,25 @@ if ($gestion_total > 0) {
 }
 echo "      </div>";
 
+// Contrôle départ : page fermée tant que le PC n'est pas validé. Elle se rouvre seule. Rapport déjà signé : il ne reste
+// que des bons, et un seul qui peut partir suffit à l'ouvrir. La fenêtre décide ensuite bon par bon.
+$rp_depart = PluginRpDepart::etat($ticket_id);
+$rp_attend = $rp_depart !== null && !$rp_depart['autorise'];
+$rp_ferme  = $rp_attend;
+if ($rp_ferme && $gestion_bl_id > 0 && $rp_mode === 'bl' && is_callable(['PluginGestionDepart', 'blocage'])) {
+   foreach (PluginGestionDepart::lignes($gestion_todo) as $bl_row) {
+      if (PluginGestionDepart::blocage([$bl_row]) === '') {
+         $rp_ferme = false;
+         break;
+      }
+   }
+}
+if ($rp_attend) {
+   echo "      <div class='card-body border-top d-flex align-items-start gap-2' role='status'" . ($rp_ferme ? " id='rp-mobile-ferme'" : '') . ">";
+   echo "        <i class='ti ti-lock mt-1' aria-hidden='true'></i><div>" . htmlescape($rp_depart['message']) . "</div>";
+   echo "      </div>";
+}
+
 // Boutons pleine largeur, empilés : cible large et atteignable au pouce.
 // Sur téléphone, `rp-mobile-actions` les fixe en bas de l'écran (voir le CSS),
 // pour la même raison que les autres écrans des plugins s'ouvrent par le bas.
@@ -341,7 +362,7 @@ echo "      <div class='card-body d-grid gap-3 rp-mobile-actions'>";
 echo "        <a class='btn btn-primary btn-lg' href='" . htmlspecialchars($complete_url, ENT_QUOTES) . "'>";
 echo "          <i class='ti ti-list-check me-2'></i>" . __("Compléter l'intervention", 'rp');
 echo "        </a>";
-echo "        <button type='button' class='btn btn-success btn-lg' "
+echo "        <button type='button' class='btn btn-success btn-lg' " . ($rp_ferme ? 'disabled ' : '')
    . "data-rp-sign='1' "
    . "data-rp-handler='" . $sign_handler . "' "
    . "data-rp-modal='" . htmlspecialchars($sign_modal, ENT_QUOTES) . "' "
@@ -361,6 +382,11 @@ echo "</div>";
 
 ?>
 <script>
+   // Contrôle départ : la page se relit tant que le PC attend sa validation.
+   if (document.getElementById('rp-mobile-ferme')) {
+      setInterval(function () { if (!document.hidden) { window.location.reload(); } }, 20000);
+   }
+
    // Un seul écouteur délégué : le bouton reste inerte tant que les scripts
    // des plugins ne sont pas chargés, plutôt que de lever une erreur silencieuse.
    document.addEventListener('click', function (event) {

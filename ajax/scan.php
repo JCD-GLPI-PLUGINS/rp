@@ -257,7 +257,8 @@ function rp_scan_ticket_result(Ticket $ticket, string $gestion_webdir, string $r
        */
       $is_next = ($next !== '' && ($action['key'] ?? '') === $next);
       $entry = [
-         'label'   => (string)$action['label'],
+         // Contrôle départ : le scanner n'affiche que le libellé, il dit donc aussi pourquoi l'étape attend.
+         'label'   => $action['label'] . (empty($action['bloque']) ? '' : ' (' . $action['hint'] . ')'),
          'icon'    => (string)($action['icon'] ?? 'ti ti-file'),
          'primary' => $next !== '' ? $is_next : !empty($action['primary']),
          // Repli si le script du plugin concerné n'est pas chargé.

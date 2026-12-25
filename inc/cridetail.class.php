@@ -1381,6 +1381,9 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
        */
       self::showNextStep($ID);
 
+      // Contrôle départ : où en est chaque PC, le motif d'un refus, et « Refaire le contrôle ». Vide sans ce plugin.
+      echo PluginRpDepart::carteOnglet((int)$ID);
+
       /*
        * Un type est « signé » ou il ne l'est pas : c'est tout ce dont les
        * cartes ont besoin depuis que le pliage a disparu. Les cartes restent

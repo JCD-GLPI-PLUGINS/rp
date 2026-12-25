@@ -650,7 +650,7 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
          return true;
       }
       if ($ma->getAction() === 'remote') {
-         $plan   = PluginRpProof::ticketsPlan($ids);
+         $plan   = PluginRpProof::ticketsPlan($ids, static::reportType() === 1);
          $labels = [];
          foreach ($plan['groups'] as $mail => $tickets) {
             $labels[$mail] = array_map(static fn($t) => 'ticket ' . $t, $tickets);
@@ -693,7 +693,7 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
          $jobs[$key] = ['ids' => $tickets, 'list' => static::class, 'created' => time()];
          $_SESSION[self::SESSION_JOBS] = array_slice($jobs, -10, null, true);
       } else {
-         $plan  = PluginRpProof::ticketsPlan($tickets);
+         $plan  = PluginRpProof::ticketsPlan($tickets, static::reportType() === 1);
          $items = [];
          foreach ($plan['groups'] as $mail => $group) {
             foreach ($group as $t) {
@@ -1204,7 +1204,11 @@ JS;
     }).join('');
   };
   var errorText = function (r) {
-    return r.text().then(function (t) { throw new Error((t || '').replace(/<[^>]*>/g, ' ').trim().slice(0, 200) || ('HTTP ' + r.status)); });
+    return r.text().then(function (t) {
+      // Refus de Contrôle départ : une phrase déjà rédigée.
+      try { t = JSON.parse(t).message || t; } catch (e) { /* page ordinaire */ }
+      throw new Error((t || '').replace(/<[^>]*>/g, ' ').trim().slice(0, 300) || ('HTTP ' + r.status));
+    });
   };
   // Fenêtre du rapport, puis envoi au générateur.
   var submitForm = function (id, extra) {

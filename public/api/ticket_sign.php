@@ -261,7 +261,8 @@ if ($requested_mode === 'report' || !$gestion_available) {
    if (!$report_call['ok']) {
       rp_sign_end($report_call['status'] > 0 ? (int)$report_call['status'] : 500, [
          'ok'      => false,
-         'error'   => 'report_generate_failed',
+         // Refus de Contrôle départ : l'application le reconnaît à son code, et montre le message.
+         'error'   => ($report_call['json']['error'] ?? '') === 'controle_depart' ? 'controle_depart' : 'report_generate_failed',
          'message' => is_array($report_call['json']) ? (string)($report_call['json']['message'] ?? $report_call['json']['error'] ?? 'Report generation failed') : 'Report generation failed',
          'raw'     => substr((string)($report_call['raw'] ?? ''), 0, 500),
       ]);
@@ -291,6 +292,7 @@ if ($combined_call['ok']) {
 }
 
 // In auto mode, if combined cannot run in both, fallback to report only.
+// Jamais pour un refus de Contrôle départ : le bon arrêté deviendrait un rapport signé.
 $combined_error = is_array($combined_call['json']) ? (string)($combined_call['json']['error'] ?? '') : '';
 $auto_fallback_errors = [
    'cannot_resolve_mode',
@@ -319,11 +321,15 @@ if ($requested_mode === 'auto' && in_array($combined_error, $auto_fallback_error
       ];
       rp_sign_end((int)$report_call['status'], $data);
    }
+   // Le rapport seul est arrêté par Contrôle départ : c'est cette raison qui compte, pas celle du premier essai.
+   if (is_array($report_call['json']) && ($report_call['json']['error'] ?? '') === 'controle_depart') {
+      rp_sign_end(403, ['ok' => false, 'error' => 'controle_depart', 'message' => (string)($report_call['json']['message'] ?? '')]);
+   }
 }
 
 rp_sign_end($combined_call['status'] > 0 ? (int)$combined_call['status'] : 500, [
    'ok'      => false,
-   'error'   => 'combined_sign_failed',
+   'error'   => $combined_error === 'controle_depart' ? 'controle_depart' : 'combined_sign_failed',
    'message' => is_array($combined_call['json']) ? (string)($combined_call['json']['message'] ?? $combined_call['json']['error'] ?? 'Echec du flux combine') : 'Echec du flux combine',
    'raw'     => substr((string)($combined_call['raw'] ?? ''), 0, 500),
 ]);
