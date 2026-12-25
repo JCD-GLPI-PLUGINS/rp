@@ -516,6 +516,15 @@ $signer_email = trim((string)($input['signer_email'] ?? $input['email'] ?? ''));
 $signature = (string)($input['signature'] ?? $input['url'] ?? '');
 $mail_to_client = rp_generate_bool($input['mail_to_client'] ?? $input['mailtoclient'] ?? ($signer_email !== '' ? '1' : '0'));
 
+// Contrôle départ : un PC non validé ne part pas. Une signature prise hors ligne (sign_replayed) est toujours gardée.
+$sign_replayed = rp_generate_bool($input['sign_replayed'] ?? '0');
+if (!$sign_replayed && PluginRpDepart::vautRemise(['Form' => $doc_type['form'], 'url' => $signature], $config) && $ticket->canViewItem()) {
+   $depart = PluginRpDepart::avantSignature($ticket_id, false);
+   if (!$depart['autorise']) {
+      rp_generate_end(403, ['ok' => false, 'error' => 'controle_depart', 'message' => $depart['message']]);
+   }
+}
+
 if ($signer_name === '') {
    $signer_name = (string)($auth['tech_label'] ?? $auth['tech_login'] ?? '-');
 }
@@ -620,6 +629,13 @@ if ($materiels !== null) {
       $materiels
    );
    $payload['rp_materiels_api'] = '1';
+}
+
+if ($sign_replayed) {
+   $payload['sign_replayed'] = '1';
+}
+if (is_string($input['sign_captured_at'] ?? null)) {
+   $payload['sign_captured_at'] = $input['sign_captured_at'];
 }
 
 $show_total_time = rp_generate_bool($input['show_total_time'] ?? ($rp_is_workshop ? '0' : '1'));

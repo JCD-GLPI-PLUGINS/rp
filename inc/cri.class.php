@@ -931,6 +931,13 @@ class PluginRpCri extends CommonDBTM {
                PluginRpRichText::show('rp_commentaire', '');
             echo '</div>';
          echo '</div>';
+
+         // Contrôle départ : le PC peut-il repartir ? Vide sans ce plugin.
+         $rp_depart_atelier = $rp_from_atelier || !empty($rp_params['from_atelier']);
+         echo PluginRpDepart::carte((int)$ID, 'rapport', $rp_depart_atelier, $rp_has_signature);
+         if ($rp_depart_atelier) {
+            echo '<input type="hidden" name="cd_atelier" value="1">';
+         }
       }
 
       // === SIGNATURE CLIENT ===

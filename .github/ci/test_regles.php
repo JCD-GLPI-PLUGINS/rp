@@ -328,5 +328,23 @@ $check('fonctions : isCurrentUserAuthorized() n\'est plus déclarée', $redeclar
 $check('fonctions : toute fonction déclarée dans une fonction est gardée par function_exists()', $unguarded === [],
     implode(', ', $unguarded));
 
+// --- Contrôle départ (3.3.12) -------------------------------------------------------------------------------------
+// Un PC pas validé ne part pas : le rapport demande avant de produire quoi que ce soit. Et rien ne dépend des tables de
+// l'autre plugin, qui reste facultatif.
+$cri = $codeOf((string) file_get_contents("$plugin/front/cripdf.form.php"));
+$ask = strpos($cri, 'PluginRpDepart::controlerEnvoi(');
+$pdf = strpos($cri, 'new PluginRpCriPDF(');
+$check('Contrôle départ : cripdf.form.php demande avant de produire le PDF', $ask !== false && $pdf !== false && $ask < $pdf);
+$direct = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($plugin, FilesystemIterator::SKIP_DOTS)) as $file) {
+    $path = str_replace('\\', '/', $file->getPathname());
+    if (!preg_match('#/(vendor|\.git|\.github|docs)/#', $path) && str_ends_with($path, '.php') && !str_ends_with($path, '/inc/depart.class.php')
+        && preg_match('/glpi_plugin_controledepart|PluginControledepart/', $codeOf((string) file_get_contents($path)))) {
+        $direct[] = basename($path);
+    }
+}
+$check('Contrôle départ : seule PluginRpDepart l\'appelle, et jamais ses tables', $direct === []
+    && !str_contains($codeOf((string) file_get_contents("$plugin/inc/depart.class.php")), 'glpi_plugin_controledepart'), implode(', ', $direct));
+
 echo $failures === 0 ? "\nToutes les règles sont respectées.\n" : "\n$failures règle(s) en échec.\n";
 exit($failures === 0 ? 0 : 1);

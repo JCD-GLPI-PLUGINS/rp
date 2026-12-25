@@ -1468,8 +1468,12 @@ document.addEventListener('submit', function (event) {
         overlay.classList.add('active');
     }
 
+    // Contrôle départ peut refuser cet envoi : la fenêtre reste, avec la saisie et le tracé. La file d'attente du
+    // navigateur (rp_outbox.js) recharge la page dès que le serveur a accepté.
+    var peutRevenir = form.name === 'formReport' && window.__rpReloadScheduled && form.querySelector('[data-cd-carte]');
+
     var modalEl = form.closest ? form.closest('.modal') : null;
-    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+    if (!peutRevenir && modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
         var instance = bootstrap.Modal.getInstance(modalEl);
         if (instance) {
             instance.hide();

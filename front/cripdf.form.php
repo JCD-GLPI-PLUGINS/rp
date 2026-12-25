@@ -59,6 +59,9 @@ if ($Ticket_id <= 0 || !$check_ticket->getFromDB($Ticket_id) || !$check_ticket->
    http_response_code(403);
    die("Accès refusé à ce ticket.");
 }
+// Contrôle départ : un PC non validé ne part pas avec le client. Avant tout enregistrement.
+PluginRpDepart::controlerEnvoi($Ticket_id, $_POST, $config);
+
 /*
  * Signature à distance : le technicien a choisi « Envoyer pour signature à distance ».
  *
@@ -199,6 +202,13 @@ if ((string)($_POST['Form'] ?? '') === 'FormPreparation' && !empty($_POST['prep_
          false,
          ERROR
       );
+      Html::back();
+   }
+
+   // Contrôle départ : les réponses de la carte sont enregistrées d'abord. Refusées, aucun rapport n'est produit.
+   $prep_erreur = PluginRpDepart::enregistrerControle($Ticket_id, $prep_lignes, $_POST);
+   if ($prep_erreur !== '') {
+      Session::addMessageAfterRedirect(htmlescape($prep_erreur), false, ERROR);
       Html::back();
    }
 }
@@ -1418,6 +1428,22 @@ $rp_section_header = function ($label) use ($pdf) {
             }
         }
 
+        // --- Contrôle départ : résultat de chaque PC ---
+        $prep_controles = PluginRpDepart::pourRapport($Ticket_id);
+        if ($prep_controles !== []) {
+            $rp_section_header(__('Contrôle avant départ', 'rp'));
+            foreach ($prep_controles as $prep_controle) {
+                $pdf->SetFont('Arial', 'B', 10);
+                $pdf->MultiCell(0, 5, $pdf->ClearHtml(htmlescape($prep_controle['titre'] . ' : ' . $prep_controle['resultat'])), 0, 'L');
+                $pdf->SetFont('Arial', '', 10);
+                foreach ($prep_controle['points'] as [$prep_label, $prep_value]) {
+                    $pdf->SetX(14);
+                    $pdf->MultiCell(186, 5, $pdf->ClearHtml(htmlescape($prep_label . ' : ' . $prep_value)), 0, 'L');
+                }
+                $pdf->Ln(2);
+            }
+        }
+
         // --- Temps total des tâches imprimées (case « Afficher le temps d'intervention ») ---
         if (isset($_POST['rapporttime']) && !empty($prep_task_rows)) {
             $pdf->SetFont('Arial', 'B', 11);
@@ -2382,6 +2408,11 @@ $glpi_plugin_rp_cridetails = $DB->doQuery("SELECT * FROM `glpi_plugin_rp_crideta
         ]);
     }
 
+    // Contrôle départ : le rapport signé est rangé, les PC sont partis.
+    if ($AddDoc == 'true' && (int)$NewDoc > 0 && is_file($SeeFilePath) && PluginRpDepart::vautRemise($_POST, $config)) {
+        PluginRpDepart::enregistrerSortie($Ticket_id, $_POST);
+    }
+
     /*
      * Effacement de l'exemplaire remplacé (mode mono-document uniquement).
      *
@@ -2445,134 +2476,13 @@ if (in_array($FORM, ['FormRapport', 'FormPreparation'], true)
  * emporter n'aurait pas de sens, et un échec ici ne doit pas faire perdre le
  * rapport déjà produit.
  */
-if ($FORM == 'FormPreparation' && !empty($_POST['prep_livraison_choisie']) && (string)($_POST['prep_livraison'] ?? '') === '1') {
-    $livraison_group = (int)($config->fields['groups_id_livraison'] ?? 0);
-
-    /*
-     * Une seule tâche de livraison par ticket, quel que soit son état.
-     *
-     * La reconnaître à `state = TODO` ne suffisait pas : une fois la livraison
-     * faite et la tâche passée à « terminé », régénérer le rapport d'atelier en
-     * recréait une — le ticket serait retourné indéfiniment dans la file des
-     * livreurs. On cherche donc la trace du texte, indépendamment de l'état.
-     */
-    $livraison_existe = false;
-    if ($livraison_group > 0) {
-        $livraison_existe = countElementsInTable('glpi_tickettasks', [
-            'tickets_id'     => $Ticket_id,
-            'groups_id_tech' => $livraison_group,
-            'content'        => ['LIKE', '%' . PluginRpTicketActions::LIVRAISON_MARQUEUR . '%'],
-        ]) > 0;
+if ($FORM == 'FormPreparation' && !empty($_POST['prep_livraison_choisie'])) {
+    if ((string)($_POST['prep_livraison'] ?? '') === '1') {
+        // Tout de suite, ou à la validation des PC par Contrôle départ.
+        PluginRpDepart::demanderLivraison((int)$Ticket_id, (int)Session::getLoginUserID());
+    } else {
+        PluginRpPreparation::saveForTicket((int)$Ticket_id, ['livraison' => PluginRpPreparation::LIVRAISON_AUCUNE]);
     }
-
-    if ($livraison_group > 0 && !$livraison_existe) {
-        $livraison_task = new TicketTask();
-        $livraison_ok = $livraison_task->add([
-            'tickets_id'     => $Ticket_id,
-            'users_id'       => Session::getLoginUserID(),
-            'groups_id_tech' => $livraison_group,
-            // Pas d'addslashes() : GLPI échappe lui-même à l'écriture, et le
-            // doubler stockait des antislashs littéraux, visibles dans la
-            // timeline du ticket. Le texte sert aussi de marqueur d'unicité.
-            'content'        => PluginRpTicketActions::LIVRAISON_MARQUEUR,
-            'state'          => Planning::TODO,
-            'actiontime'     => 0,
-            'is_private'     => 1,
-        ]);
-
-        if ($livraison_ok) {
-            // Le groupe devient intervenant du ticket, et le ticket passe en
-            // « attribué » : c'est ce qui le fait remonter dans leur file.
-            $group_ticket = new Group_Ticket();
-            if (!countElementsInTable('glpi_groups_tickets', [
-                    'tickets_id' => $Ticket_id,
-                    'groups_id'  => $livraison_group,
-                    'type'       => CommonITILActor::ASSIGN,
-                ])) {
-                $group_ticket->add([
-                    'tickets_id' => $Ticket_id,
-                    'groups_id'  => $livraison_group,
-                    'type'       => CommonITILActor::ASSIGN,
-                ]);
-            }
-
-            /*
-             * Le ticket CHANGE DE MAIN : il appartient désormais au groupe des
-             * livreurs, et à lui seul.
-             *
-             * Sans ce retrait, le technicien d'atelier restait attribué à un
-             * dossier dont il n'a plus la charge : le ticket encombrait sa file
-             * pendant que les livreurs le voyaient aussi, et plus personne ne
-             * savait qui devait agir.
-             *
-             * Retrait fait APRÈS l'ajout du groupe : le ticket n'est à aucun
-             * moment sans intervenant, ce qui aurait pu le faire retomber en
-             * « nouveau » sous certaines configurations.
-             *
-             * Ne touche QUE les intervenants : le demandeur et les observateurs
-             * restent en place — le premier est le client lui-même. Les
-             * fournisseurs aussi : un sous-traitant engagé sur le dossier n'a
-             * rien à voir avec la livraison, et son retrait perdrait
-             * l'information sans rien apporter.
-             */
-            $retires = [];
-
-            $livraison_user = new Ticket_User();
-            foreach ($DB->request([
-                'SELECT' => ['id', 'users_id'],
-                'FROM'   => 'glpi_tickets_users',
-                'WHERE'  => ['tickets_id' => $Ticket_id, 'type' => CommonITILActor::ASSIGN],
-            ]) as $row) {
-                if ($livraison_user->delete(['id' => (int)$row['id']])) {
-                    $retires[] = getUserName((int)$row['users_id']);
-                }
-            }
-
-            $livraison_autre_groupe = new Group_Ticket();
-            foreach ($DB->request([
-                'SELECT' => ['id', 'groups_id'],
-                'FROM'   => 'glpi_groups_tickets',
-                'WHERE'  => [
-                    'tickets_id' => $Ticket_id,
-                    'type'       => CommonITILActor::ASSIGN,
-                    'NOT'        => ['groups_id' => $livraison_group],
-                ],
-            ]) as $row) {
-                if ($livraison_autre_groupe->delete(['id' => (int)$row['id']])) {
-                    $retires[] = Dropdown::getDropdownName('glpi_groups', (int)$row['groups_id']);
-                }
-            }
-
-            if ((int)($glpi_tickets->status ?? 0) === Ticket::INCOMING) {
-                $ticket->update(['id' => $Ticket_id, 'status' => Ticket::ASSIGNED]);
-            }
-
-            message(__('Tâche de livraison créée et ticket attribué au groupe.', 'rp'), INFO);
-
-            // Dit à voix haute : une réattribution silencieuse laisserait le
-            // technicien croire qu'il a toujours le dossier.
-            if (count($retires) > 0) {
-                message(
-                    sprintf(
-                        __('Retiré des intervenants du ticket : %s', 'rp'),
-                        implode(', ', $retires)
-                    ),
-                    INFO
-                );
-            }
-        } else {
-            message(__("Échec de la création de la tâche de livraison.", 'rp'), WARNING);
-        }
-    }
-    /*
-     * Aucun groupe de livraison configuré : RIEN ne se passe, et rien n'est dit.
-     *
-     * L'absence de groupe est le moyen de désactiver ce mécanisme, pas un
-     * oubli à signaler. Le rapport d'atelier garde son QR code et se génère
-     * comme avant ; simplement, personne n'est mobilisé et le ticket n'est pas
-     * réattribué. Un avertissement à chaque génération aurait harcelé ceux qui
-     * ne veulent pas de cette fonction.
-     */
 }
 
 if ($MAILTOCLIENT == 1 && ($config->fields['email'] ?? 0) == 1) {

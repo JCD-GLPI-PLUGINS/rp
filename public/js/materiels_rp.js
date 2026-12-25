@@ -139,6 +139,8 @@
    function changed(box) {
       refresh(box);
       memory[box.getAttribute('data-ticket')] = rowsOf(box).map(read);
+      // La carte de Contrôle départ suit la liste, sans connaître ce fichier.
+      box.dispatchEvent(new CustomEvent('rp:materiels', { bubbles: true }));
    }
 
    function newRow(box, values) {

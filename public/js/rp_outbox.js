@@ -558,8 +558,20 @@
       return fields;
    }
 
+   /** Le premier envoi a consommé le jeton de la page : sans un nouveau, l'essai suivant serait refusé. */
+   function renewToken(form, token) {
+      if (!token) {
+         return;
+      }
+      var meta = document.querySelector('meta[property="glpi:csrf_token"]');
+      if (meta) {
+         meta.setAttribute('content', token);
+      }
+      form.querySelectorAll('input[name="_glpi_csrf_token"]').forEach(function (input) { input.value = token; });
+   }
+
    function reenableSubmit(form) {
-      var btn = form.querySelector('input[type=submit], button[type=submit]');
+      var btn = form.querySelector('#sig-submitBtn') || form.querySelector('input[type=submit], button[type=submit]');
       if (!btn) {
          return;
       }
@@ -686,7 +698,16 @@
 
       postWithTimeout(action, body, headers, SEND_TIMEOUT_MS)
          .then(function (res) {
-            if (res.status === 401 || res.status === 403) {
+            if (res.status === 403) {
+               // Refus de Contrôle départ (PC pas encore validé) : le serveur envoie sa phrase et un nouveau jeton.
+               return res.json().catch(function () { return {}; }).then(function (json) {
+                  throw Object.assign(new Error('refus 403'), {
+                     httpStatus: 403,
+                     refusal: json && json.error === 'controle_depart' ? json : null
+                  });
+               });
+            }
+            if (res.status === 401) {
                throw Object.assign(new Error('refus ' + res.status), { httpStatus: res.status });
             }
             if (!res.ok) {
@@ -726,6 +747,14 @@
                 */
                form.dataset.outboxHandled = '';
                reenableSubmit(form);
+               if (err.refusal) {
+                  renewToken(form, err.refusal.csrf);
+                  // `alert` de GLPI ferme toutes les fenêtres : la carte garde la saisie et le tracé.
+                  if (!window.ControleDepart || !window.ControleDepart.refus(form, err.refusal.message)) {
+                     window.alert(err.refusal.message);
+                  }
+                  return;
+               }
                window.alert(
                   status === 401
                      ? 'Votre session GLPI a expiré. Reconnectez-vous dans un autre onglet, puis signez à nouveau.'
@@ -773,7 +802,7 @@
       if (!form) {
          return;
       }
-      var btn = form.querySelector('input[type=submit], button[type=submit]');
+      var btn = form.querySelector('#sig-submitBtn') || form.querySelector('input[type=submit], button[type=submit]');
       if (!btn) {
          return;
       }

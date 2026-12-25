@@ -25,6 +25,11 @@ class PluginRpPreparation extends CommonDBTM {
       return "fa-solid fa-screwdriver-wrench";
    }
 
+   /** « Il part en livraison » : pas demandé, attend la validation des PC, ou tâche créée. */
+   public const LIVRAISON_AUCUNE   = 0;
+   public const LIVRAISON_ATTENDUE = 1;
+   public const LIVRAISON_FAITE    = 2;
+
    /**
     * Données de préparation d'un ticket (ou null).
     */
@@ -98,6 +103,8 @@ class PluginRpPreparation extends CommonDBTM {
       $livraison_group = (int)($config->fields['groups_id_livraison'] ?? 0);
       $switch_params   = ['job' => $ticket_id, 'root_doc' => PLUGIN_RP_WEBDIR];
       $atelier         = ($current !== 'form_rapport');
+      // Choix fait à l'instant : une livraison qui attendait la validation d'un PC ne partira pas dans son dos.
+      $annulee         = !$atelier && PluginRpDepart::annulerLivraison($ticket_id);
 
       /*
        * Un bon de livraison attend d'être signé : « le client repart avec »
@@ -206,6 +213,10 @@ class PluginRpPreparation extends CommonDBTM {
                   . htmlspecialchars(Dropdown::getDropdownName('glpi_groups', $livraison_group), ENT_QUOTES);
             }
             echo '.</div>';
+            if ($annulee) {
+               echo '<div role="status" style="font-size:13px;margin-top:6px;"><i class="ti ti-truck-off" aria-hidden="true"></i> '
+                  . 'La livraison notée est annulée : le client repart avec. Pour la redemander, choisir « Il part en livraison ».</div>';
+            }
          echo '</div>';
       echo '</div>';
    }
@@ -584,6 +595,9 @@ class PluginRpPreparation extends CommonDBTM {
             PluginRpRichText::show('rp_commentaire', '');
          echo '</div>';
       echo '</div>';
+
+      // Contrôle départ : les questions de chaque PC, avant la signature du technicien. Vide sans ce plugin.
+      echo PluginRpDepart::carte((int)$ticket_id, 'atelier', true);
 
       // === CARTE ACTIONS (identique aux autres modals) ===
       echo '<div class="form-card actions-card" id="actions-bottom">';

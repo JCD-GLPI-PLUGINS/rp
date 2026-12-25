@@ -27,7 +27,7 @@ if (isset($_POST['esign_resend']) || isset($_POST['esign_cancel'])) {
               . "<input type='text' readonly class='form-control mt-1' onclick='this.select()' value='" . htmlspecialchars(PluginRpProof::lastUrl(), ENT_QUOTES) . "'>";
          $ok  = true;
       } else {
-         $msg = "Le lien n'a pas pu être envoyé (demande close, ou envoi de mail en échec).";
+         $msg = PluginRpProof::reminderRefusal($req_id) ?: "Le lien n'a pas pu être envoyé (demande close, ou envoi de mail en échec).";
       }
       Session::addMessageAfterRedirect($msg, true, $ok ? INFO : ERROR);
    } else {
