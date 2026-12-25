@@ -67,12 +67,13 @@ class PluginRpConfig extends CommonDBTM {
          $access_rules[$feature] = ['label' => $data['label'], 'mode' => $rule['mode'], 'users' => $rule['users']];
       }
 
-      \Glpi\Application\View\TemplateRenderer::getInstance()->display('@rp/config.html.twig', [
+      \Glpi\Application\View\TemplateRenderer::getInstance()->display('@rp/config_general.html.twig', [
          'action' => Toolbox::getItemTypeFormURL('PluginRpConfig'),
          'mail_card' => PluginRpMailtemplate::card(self::allMailDefs(), Toolbox::getItemTypeFormURL('PluginRpConfig')),
          'current' => $this->fields,
          'modules' => $modules,
          'signature' => $signature,
+         'rapports_hotline' => PluginRpHotlinetogenerate::isAvailable(),
          'access_rules' => $access_rules,
          'access_modes' => [
             PluginRpAccess::MODE_PROFILE => __('Droits du profil GLPI (par défaut)', 'rp'),

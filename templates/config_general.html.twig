@@ -203,6 +203,25 @@
       </div>
       {% endif %}
 
+      {% if rapports_hotline and current.hotline_credit is defined %}
+      <div class="card mb-3">
+         <div class="card-header">
+            <h3 class="card-title"><i class="ti ti-headset me-2" aria-hidden="true"></i>{{ __('Rapports hotline à générer', 'rp') }}</h3>
+         </div>
+         <div class="card-body">
+            <div class="row">
+               {{ fields.textField('hotline_credit', current.hotline_credit, __('Crédit à facturer', 'rp'), {
+                  maxlength: 255, helper: 'À l’ouverture, la liste montre les tickets dont le crédit contient ce texte. Vide : tous les crédits.',
+               }) }}
+               {{ fields.dropdownField('Entity', 'hotline_entities_id', current.hotline_entities_id, __('Catégories de l’entité', 'rp'), {
+                  toadd: {(-1): __('Toutes les catégories', 'rp')},
+                  helper: 'À l’ouverture, la liste montre les catégories créées dans cette entité.',
+               }) }}
+            </div>
+         </div>
+      </div>
+      {% endif %}
+
       <div class="card mb-3">
          <div class="card-header">
             <h3 class="card-title"><i class="ti ti-photo me-2" aria-hidden="true"></i>{{ __('Positionnement logo', 'rp') }}</h3>

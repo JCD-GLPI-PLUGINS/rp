@@ -279,7 +279,7 @@ function update_323_330() {
             /*
              * Nom COURT de l'entité, lu directement en base : `Entity` étend
              * `CommonTreeDropdown`, donc `Dropdown::getDropdownName()` renvoie
-             * le chemin complet (« Root entity > EASI SUPPORT »), ce qui
+             * le chemin complet (« Entité racine > Agence »), ce qui
              * donnerait des libellés de charte à rallonge dans les boutons
              * radio et le menu de l'action massive.
              */

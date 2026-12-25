@@ -3,9 +3,9 @@
  * « Rapports hotline à générer » : tickets résolus ou clos qui ont consommé du crédit (plugin Credit) et n'ont
  * aucun rapport hotline, quelle qu'en soit l'origine (ticket, cette liste, export de masse).
  *
- * Liste reprise du plugin Statistiques, mêmes critères d'ouverture : plus d'un crédit consommé sur un crédit « à
- * Mettre en facturation », catégories du groupe EASI SUPPORT, dernières clôtures d'abord. Sans le plugin Credit,
- * la liste n'existe pas. Le reste : PluginRpTogenerate.
+ * Liste reprise du plugin Statistiques. À l'ouverture : plus d'un crédit consommé, sur le crédit et dans les catégories
+ * choisis dans la configuration, dernières clôtures d'abord. Sans le plugin Credit, la liste n'existe pas. Le reste :
+ * PluginRpTogenerate.
  */
 
 if (!defined('GLPI_ROOT')) {
@@ -13,9 +13,6 @@ if (!defined('GLPI_ROOT')) {
 }
 
 class PluginRpHotlinetogenerate extends PluginRpTogenerate {
-
-   /** Nom des crédits à mettre en facturation, critère proposé à l'ouverture. */
-   const BILLING_CREDIT = 'à Mettre en facturation';
 
    static function getTypeName($nb = 0) {
       return _n('Rapport hotline à générer', 'Rapports hotline à générer', $nb, 'rp');
@@ -108,14 +105,15 @@ class PluginRpHotlinetogenerate extends PluginRpTogenerate {
       ];
    }
 
-   /** À l'ouverture : plus d'un crédit consommé sur un crédit à facturer, groupe EASI SUPPORT, dernières clôtures. */
+   /** À l'ouverture : plus d'un crédit consommé, le crédit et les catégories de la configuration, dernières clôtures. */
    public static function getDefaultSearchRequest(): array {
-      $criteria = [
-         ['field' => self::SO_CREDIT, 'searchtype' => 'contains', 'value' => '>1'],
-         ['link' => 'AND', 'field' => self::SO_CREDIT_NAME, 'searchtype' => 'contains', 'value' => self::BILLING_CREDIT],
-      ];
-      $group = self::findEasiSupportGroup();
-      if ($group > 0) {
+      $criteria = [['field' => self::SO_CREDIT, 'searchtype' => 'contains', 'value' => '>1']];
+      $credit   = trim((string)(PluginRpConfig::getInstance()->fields['hotline_credit'] ?? ''));
+      if ($credit !== '') {
+         $criteria[] = ['link' => 'AND', 'field' => self::SO_CREDIT_NAME, 'searchtype' => 'contains', 'value' => $credit];
+      }
+      $group = self::defaultGroup();
+      if ($group >= 0) {
          $criteria[] = ['link' => 'AND', 'field' => self::SO_CATEGORY, 'searchtype' => 'equals', 'value' => self::groupScope($group)];
       }
       return ['criteria' => $criteria, 'sort' => self::SO_CLOSED, 'order' => 'DESC'];

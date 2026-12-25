@@ -133,6 +133,20 @@ Ajoutez de la même façon un nom ou une phrase, par exemple sous **Cordialement
 Sans signature, la fenêtre n'a pas de cadre et son bouton devient **Génération du PDF**. La carte **Accès individuels
 par utilisateur** qui suit est décrite dans [Droits par profil](droits.md).
 
+## Rapports hotline à générer
+
+![La carte Rapports hotline à générer](../images/admin_config_hotline.png)
+
+Visible avec le plugin *Crédit*. Ces deux réglages ne changent que les critères proposés à l'ouverture de la liste
+**Rapports hotline** : chacun les modifie ensuite comme d'habitude.
+
+| Réglage | Effet |
+|---|---|
+| **Crédit à facturer** | La liste s'ouvre sur les tickets dont le nom du crédit contient ce texte. Vide : tous les crédits. |
+| **Catégories de l'entité** | La liste s'ouvre sur les catégories créées dans cette entité. *Toutes les catégories* : pas de critère. |
+
+Installation neuve : rien n'est choisi. Mise à jour depuis la 3.3.11 ou avant : les critères d'avant sont repris.
+
 ## Mail, titres, livraison, logo
 
 ![Mail, titres, livraison et logo](../images/admin_config_titres.png)

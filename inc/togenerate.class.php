@@ -59,9 +59,6 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
    private const SCOPE_GROUP    = 'e';
    private const SCOPE_CATEGORY = 'c';
 
-   /** Groupe de catégories reconnu au nom de son entité (critère d'ouverture des rapports hotline). */
-   private const DEFAULT_ENTITY_KEYS = ['easisupport', 'easysupport'];
-
    // ------------------------------------------------------------------
    // Ce qui distingue les deux listes
    // ------------------------------------------------------------------
@@ -482,17 +479,10 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
       return $choices;
    }
 
-   /** Groupe « EASI SUPPORT » : entité dont le nom le contient ; 0 si aucun. */
-   static function findEasiSupportGroup(): int {
-      foreach (self::categoryTree()['groups'] as $entity => $group) {
-         $key = (string)preg_replace('/[^a-z]/', '', mb_strtolower($group['name']));
-         foreach (self::DEFAULT_ENTITY_KEYS as $wanted) {
-            if (str_contains($key, $wanted)) {
-               return (int)$entity;
-            }
-         }
-      }
-      return 0;
+   /** Réglage « Catégories de l'entité » : l'entité choisie ; -1 si aucune, ou si cette personne n'y voit aucune catégorie. */
+   static function defaultGroup(): int {
+      $entity = (int)(PluginRpConfig::getInstance()->fields['hotline_entities_id'] ?? -1);
+      return isset(self::categoryTree()['groups'][$entity]) ? $entity : -1;
    }
 
    /** Valeur du critère « Catégorie » pour tout un groupe. */
