@@ -18,6 +18,7 @@ Quand Actions est coupé dans le dépôt, la CI ne tourne pas. Lancez au moins l
 | **Chargement des classes** | `.github/ci/load_classes.php` : chaque classe chargée contre le code de GLPI. |
 | **Parcours des pages** | `.github/ci/smoke.py` : pages et onglets de GLPI (ticket, configuration, profil, préférences…) et pages du plugin ; échoue sur une erreur 500 ou une ligne nouvelle dans `php-errors.log`. |
 | **Règles du plugin** | `.github/ci/test_regles.php` (ci-dessous). |
+| **Plusieurs numéros de série** | `.github/ci/test_materiels.php` : détection, liste confirmée, envoi différé, numéro corrigé, limite de 100, champs d'avant, API, reprise des anciens numéros. |
 | **Failles des dépendances** | `composer audit` ; non bloquant. |
 
 ## Le test des règles

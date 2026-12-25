@@ -26,8 +26,8 @@ La fenêtre commence par cette question :
 ## 2. Remplir le rapport d'atelier
 
 - **Type de rapport** : la charte du PDF.
-- **Matériel** : **numéro de série** (obligatoire) et **marque**, repris de la fiche de prise en charge ou du matériel
-  associé au ticket.
+- **Matériel** : une ligne par PC, avec son **numéro de série** (obligatoire), sa **marque** et son **modèle**. Voir
+  [Plusieurs PC](#plusieurs-pc) ci-dessous.
 - **Description du Problème** : la description du ticket ; **Visible dans le rapport** pour l'imprimer.
 - **Tâches** : les tâches cochées deviennent les **travaux effectués** du rapport. Décochez la tâche de la fiche de
   prise en charge : elle n'a rien à faire dans le compte rendu des travaux.
@@ -42,6 +42,26 @@ technicien**, celle que vous avez enregistrée dans **Outils → Signature** (vo
 [Votre signature de technicien](signature-technicien.md)).
 
 ![Le rapport d'atelier, avec son QR code et la signature du technicien](../images/atelier_pdf.png)
+
+### Plusieurs PC
+
+Le plugin propose tous les numéros trouvés dans le ticket : fiche de prise en charge, matériels associés, réponses d'un
+formulaire, texte de la demande. **Vérifiez la liste avant de produire le rapport.**
+
+![Trois PC dans le même rapport](../images/atelier_plusieurs_pc.png)
+
+- **Scanner** : placez le curseur dans une ligne et scannez les PC à la suite. La douchette passe seule à la ligne
+  suivante ; elle n'envoie jamais le formulaire.
+- **Ajouter un PC** : une ligne vide de plus. Une ligne laissée vide ne gêne pas.
+- **Retirer** : enlève le numéro d'un écran ou d'une pièce remplacée. Il ne reviendra pas tout seul ; un bouton permet de
+  le remettre.
+- **Ce numéro est déjà à la ligne 2** : le même numéro est saisi deux fois. Retirez une des deux lignes.
+- **C'est le numéro d'inventaire** : GLPI ne connaît pas le numéro de série de ce PC. Scannez celui de l'étiquette : il
+  remplace le numéro affiché.
+- **Changer de document** en haut de la fenêtre (atelier, intervention, avec bon de livraison) garde les lignes saisies.
+- Un ticket porte **100 PC au plus**. Au-delà, faites un second ticket.
+
+Le PDF liste tous les PC. Le bouton **Scanner / Rechercher** retrouve ensuite le ticket par n'importe lequel d'entre eux.
 
 ## 3. La tâche de livraison
 
