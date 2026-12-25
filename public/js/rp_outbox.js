@@ -534,6 +534,8 @@
    }
 
    function collectFields(form, submitter) {
+      // Un éditeur de texte ne recopie sa saisie qu'à l'envoi ordinaire du formulaire : ici elle serait perdue.
+      try { if (window.tinymce) { window.tinymce.triggerSave(); } } catch (e) { /* éditeur déjà fermé */ }
       var data;
       try {
          data = new FormData(form, submitter || undefined);
