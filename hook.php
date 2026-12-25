@@ -244,6 +244,12 @@ function plugin_rp_install() {
       update_336_337();
    }
 
+   // update 3.3.11 : plusieurs numéros de série par ticket.
+   if ($DB->tableExists("glpi_plugin_rp_configs") && version_compare(PLUGIN_RP_VERSION, '3.3.10', '>')) {
+      include_once(PLUGIN_RP_DIR . "/install/update_3310_3311.php");
+      update_3310_3311();
+   }
+
    // Modèle du mail au client : créé s'il manque, mis au texte actuel s'il n'a jamais été modifié.
    PluginRpConfig::installMailTemplates();
 
@@ -270,6 +276,7 @@ function plugin_rp_uninstall() {
               "glpi_plugin_rp_signtech",
               "glpi_plugin_rp_accessrules",
               "glpi_plugin_rp_preparations",
+              "glpi_plugin_rp_materiels",
               "glpi_plugin_rp_userprefs",
               "glpi_plugin_rp_chartes",
               "glpi_plugin_rp_offline_queue"];

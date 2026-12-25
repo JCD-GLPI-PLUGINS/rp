@@ -1,6 +1,6 @@
 <?php
 
-define('PLUGIN_RP_VERSION', '3.3.10');
+define('PLUGIN_RP_VERSION', '3.3.11');
 
 /**
  * Révision des fichiers JS/CSS.
@@ -12,7 +12,7 @@ define('PLUGIN_RP_VERSION', '3.3.10');
  *
  * À incrémenter à chaque modification d'un fichier de public/js ou public/css.
  */
-define('PLUGIN_RP_ASSETS_REV', '84');
+define('PLUGIN_RP_ASSETS_REV', '85');
 $_SESSION['PLUGIN_RP_VERSION'] = PLUGIN_RP_VERSION;
 
 // Minimal GLPI version,

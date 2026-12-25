@@ -1226,6 +1226,8 @@ JS;
       if (!form) { throw new Error(cfg.i18n.noform); }
       var data = collect(form);
       data.delete('mailtoclient');
+      // Personne n'a relu cette fenêtre : ses numéros de série ne valent pas une confirmation.
+      data.set('rp_materiels_auto', '1');
       Object.keys(extra).forEach(function (k) { data.set(k, extra[k]); });
       return fetch(new URL(form.getAttribute('action') || '', window.location.href).href, {
         method: 'POST', credentials: 'same-origin', redirect: 'manual',

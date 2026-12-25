@@ -21,6 +21,35 @@ class PluginRpTicketInfo {
    /** @var array<int,array> cache par ticket */
    private static $cache = [];
 
+   /** @var array<int,array> matériels trouvés, par ticket */
+   private static $items_cache = [];
+
+   /** @var array<int,string[]> texte du ticket, un morceau par titre, description, suivi ou tâche */
+   private static $text_cache = [];
+
+   /**
+    * Libellés qui annoncent un numéro de série.
+    *
+    * `n[°ºo]` et non `n[°º]` : « No de Serie » s'écrit très souvent avec un O, pas un symbole degré. Le point après
+    * l'abréviation est admis (« N. de série », « Num. »). Rien ne doit précéder le libellé : « les notes 2024 »
+    * contient « s n », ce n'est pas un numéro de série ; « SNMPv3 » non plus.
+    */
+   private const SERIAL_LABEL = '(?<![\p{L}\p{N}])(?:s\s*[\/\.]\s*n\.?|s\s*n\.?(?:s(?=\s*:))?(?!\p{L})|serials?(?:\s*(?:numbers?|no|n[°ºo]))?|'
+      . 'n[°ºo]?\.?\s*(?:de\s*)?s[ée]ries?|num[ée]ros?\s*(?:de\s*)?s[ée]ries?|'
+      . 'num\.?\s*(?:de\s*)?s[ée]ries?|nr\.?\s*(?:de\s*)?s[ée]ries?|service\s*tags?)';
+
+   /** Matériels qui peuvent suivre le libellé : « SN PC 1 : », « n° de série du portable : ». */
+   private const SERIAL_OF = '(?:pcs?|portables?|postes?|ordinateurs?|laptops?|notebooks?|fixes?|tours?|tablettes?|[ée]crans?|moniteurs?|'
+      . 'serveurs?|imprimantes?|stations?|machines?|appareils?|mat[ée]riels?|unit[ée]s?\s+centrales?|uc|nas|onduleurs?|docks?)';
+
+   /** Ce qui n'est jamais un numéro de série : date, téléphone à points ou à tirets, adresse IP. */
+   private const NEVER_SERIAL = '\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:(?:00)?33[.\-]?|0)[1-9](?:[.\-]\d{2}){4}|\d{1,3}(?:\.\d{1,3}){3}';
+
+   /** Ce qui n'en est pas un quand aucun libellé ne le dit : téléphone, taille, processeur, logiciel, gamme. */
+   private const DOUBTFUL_SERIAL = 'i[3579]-?\d.*|\d+(?:[.,]\d+)?(?:go|gb|to|tb|mo|mb|mhz|ghz|w|v|mm|cm)|(?:windows|win|office).*|0[1-9]\d{8}|(?:00)?33\d{9}|'
+      . '(?:probook|elitebook|elitedesk|prodesk|zbook|pavilion|latitude|precision|optiplex|vostro|inspiron|thinkpad|thinkcentre|thinkbook|ideapad|vivobook|zenbook|expertbook|surface|macbook)\w*|'
+      . '[a-z]{2,8}\d{3}g\d{1,2}';
+
    /**
     * Toutes les informations détectables d'un ticket.
     *
@@ -47,19 +76,16 @@ class PluginRpTicketInfo {
          return self::$cache[$ticket_id] = $info;
       }
 
-      // 1) Données client déjà enregistrées par le plugin (fiche de prise en charge)
+      // 1) Déjà enregistré par le plugin (fiche de prise en charge) : tel qu'il a été saisi, même à plusieurs numéros
       self::fillFromDataclient($ticket_id, $info);
 
-      // 2) Matériel associé au ticket (source la plus fiable)
-      self::fillFromLinkedItems($ticket_id, $info);
+      // 2) Matériel : le premier numéro trouvé, avec SA marque et SON modèle (voir detectAll())
+      self::fillFromItems($ticket_id, $info);
 
-      // 3) Réponses d'un formulaire GLPI ayant généré le ticket
-      self::fillFromFormAnswers($ticket_id, $info);
-
-      // 4) Texte libre du ticket (titre, description, suivis, tâches)
+      // 3) Texte libre du ticket (titre, description, suivis, tâches) : contact du client
       self::fillFromText($ticket_id, $info);
 
-      // 5) Demandeur du ticket : nom / e-mail / téléphone
+      // 4) Demandeur du ticket : nom / e-mail / téléphone
       self::fillFromRequester($ticket_id, $info);
 
       /*
@@ -118,23 +144,163 @@ class PluginRpTicketInfo {
          'LIMIT'  => 1,
       ])->current();
       if ($row) {
-         self::setIfEmpty($info, 'serial', $row['serial_number'] ?? '');
+         // « 0 » : valeur posée par le générateur quand le champ était vide.
+         if (trim((string)($row['serial_number'] ?? '')) !== '0') {
+            self::setIfEmpty($info, 'serial', $row['serial_number'] ?? '');
+         }
          self::setIfEmpty($info, 'email', $row['email'] ?? '');
          self::setIfEmpty($info, 'phone', $row['phone'] ?? '');
       }
    }
 
    /**
-    * Matériel associé au ticket : numéro de série (ou numéro d'inventaire),
-    * fabricant, modèle et type de matériel.
+    * Matériel du ticket pour detect() : le premier numéro trouvé, avec la marque et le modèle de CE matériel.
+    *
+    * Chaque champ se remplissait auparavant de son côté, avec la première valeur venue : sur un ticket à plusieurs PC,
+    * le numéro de l'un recevait la marque d'un autre.
     */
-   private static function fillFromLinkedItems(int $ticket_id, array &$info): void {
+   private static function fillFromItems(int $ticket_id, array &$info): void {
+      $found = self::collectItems($ticket_id);
+      $first = null;
+      foreach ($found['items'] as $item) {
+         if ($item['serial'] !== '') {
+            $first = $item;
+            break;
+         }
+      }
+      $first ??= $found['items'][0] ?? null;
+
+      if ($first !== null) {
+         self::setIfEmpty($info, 'serial', $first['serial']);
+         self::setIfEmpty($info, 'marque', $first['marque']);
+         self::setIfEmpty($info, 'modele', $first['modele']);
+      }
+      self::setIfEmpty($info, 'serial', $found['raw_serial']);
+      // Marque ou modèle cités sans numéro : ils ne valent que s'il n'y a qu'un matériel à qui les donner.
+      if (count($found['items']) <= 1) {
+         self::setIfEmpty($info, 'marque', $found['marque']);
+         self::setIfEmpty($info, 'modele', $found['modele']);
+      }
+      self::setIfEmpty($info, 'materiel', $found['materiel']);
+   }
+
+   /**
+    * TOUS les matériels cités par le ticket, sans doublon, chacun avec sa marque et son modèle.
+    *
+    * Même ordre de confiance que detect() : fiche de prise en charge, matériel associé, réponses d'un formulaire,
+    * texte libre. Le même numéro vu dans deux sources ne fait qu'une ligne, complétée par la seconde.
+    *
+    * C'est une PROPOSITION : le numéro d'un écran ou d'une pièce remplacée peut y figurer. Le technicien confirme.
+    *
+    * @return array<int,array{serial:string,marque:string,modele:string,type:string,itemtype:string,items_id:int,source:string}>
+    */
+   static function detectAll(int $ticket_id): array {
+      return $ticket_id > 0 ? self::collectItems($ticket_id)['items'] : [];
+   }
+
+   /**
+    * @return array{items:array,marque:string,modele:string,materiel:string,raw_serial:string}
+    */
+   private static function collectItems(int $ticket_id): array {
+      if (isset(self::$items_cache[$ticket_id])) {
+         return self::$items_cache[$ticket_id];
+      }
+      $found = ['items' => [], 'marque' => '', 'modele' => '', 'materiel' => '', 'raw_serial' => '', 'alias' => []];
+
+      self::itemsFromDataclient($ticket_id, $found);
+      self::itemsFromLinks($ticket_id, $found);
+      self::itemsFromForm($ticket_id, $found);
+      self::itemsFromText($ticket_id, $found);
+
+      /*
+       * Un matériel associé sans numéro de série (ou avec son seul numéro d'inventaire), et un numéro lu ailleurs sans
+       * matériel : s'il n'y en a qu'un de chaque, c'est le même PC. À partir de deux, on ne devine pas.
+       */
+      $without = array_keys(array_filter($found['items'], static fn(array $i): bool => $i['serial'] === ''
+         || $i['source'] === PluginRpMateriel::SOURCE_INVENTAIRE));
+      $orphans = array_keys(array_filter($found['items'], static fn(array $i): bool => $i['serial'] !== '' && $i['itemtype'] === ''));
+      if (count($without) === 1 && count($found['items']) === 2 && count($orphans) === 1) {
+         $target = $orphans[0];
+         self::complete($found['items'][$target], $found['items'][$without[0]]);
+         unset($found['items'][$without[0]]);
+      }
+      $found['items'] = array_values($found['items']);
+      if (count($found['items']) === 1) {
+         foreach (['marque', 'modele'] as $field) {
+            if ($found['items'][0][$field] === '') {
+               $found['items'][0][$field] = $found[$field];
+            }
+         }
+      }
+      unset($found['alias']);
+      return self::$items_cache[$ticket_id] = $found;
+   }
+
+   /**
+    * Ajoute un matériel, ou complète celui qui porte déjà ce numéro.
+    */
+   private static function addItem(array &$found, array $item): void {
+      $item = PluginRpMateriel::row($item);
+      foreach (['serial', 'marque', 'modele', 'type'] as $field) {
+         $item[$field] = PluginRpMateriel::clean($item[$field], $field);
+      }
+      $key = PluginRpMateriel::key($item['serial']);
+      if ($key === '') {
+         $found['items'][] = $item;
+         return;
+      }
+      $at = $found['alias'][$key] ?? null;
+      if ($at === null) {
+         $found['items'][]     = $item;
+         $found['alias'][$key] = array_key_last($found['items']);
+         return;
+      }
+      self::complete($found['items'][$at], $item);
+   }
+
+   /** Remplit les blancs d'un matériel avec ce qu'une autre source sait du même. */
+   private static function complete(array &$item, array $other): void {
+      foreach (['marque', 'modele', 'type'] as $field) {
+         if ($item[$field] === '') {
+            $item[$field] = $other[$field];
+         }
+      }
+      if ($item['itemtype'] === '' && $other['itemtype'] !== '') {
+         $item['itemtype'] = $other['itemtype'];
+         $item['items_id'] = $other['items_id'];
+      }
+   }
+
+   private static function itemsFromDataclient(int $ticket_id, array &$found): void {
+      global $DB;
+
+      $row = $DB->request([
+         'SELECT' => ['serial_number'],
+         'FROM'   => 'glpi_plugin_rp_dataclient',
+         'WHERE'  => ['id_ticket' => $ticket_id],
+         'LIMIT'  => 1,
+      ])->current();
+      $serial = trim((string)($row['serial_number'] ?? ''));
+      if ($serial === '' || $serial === '0') {
+         return;
+      }
+      // Un seul champ sur la fiche : deux PC s'y notaient « A / B ».
+      foreach (self::serialsFromAnswer($serial) ?: [$serial] as $one) {
+         self::addItem($found, ['serial' => $one, 'source' => PluginRpMateriel::SOURCE_FICHE]);
+      }
+   }
+
+   /**
+    * Matériel associé au ticket : numéro de série (ou numéro d'inventaire), fabricant, modèle et type.
+    */
+   private static function itemsFromLinks(int $ticket_id, array &$found): void {
       global $DB;
 
       $links = $DB->request([
          'SELECT' => ['itemtype', 'items_id'],
          'FROM'   => 'glpi_items_tickets',
          'WHERE'  => ['tickets_id' => $ticket_id],
+         'ORDER'  => ['id ASC'],
       ]);
 
       foreach ($links as $link) {
@@ -148,40 +314,62 @@ class PluginRpTicketInfo {
             continue;
          }
 
-         // numéro de série, sinon numéro d'inventaire
-         if ($item->isField('serial')) {
-            self::setIfEmpty($info, 'serial', $item->fields['serial'] ?? '');
-         }
-         if ($item->isField('otherserial')) {
-            self::setIfEmpty($info, 'serial', $item->fields['otherserial'] ?? '');
+         // désignation du matériel : nom de l'objet + son type
+         if ($found['materiel'] === '') {
+            $found['materiel'] = trim($itemtype::getTypeName(1) . ' ' . (string)($item->fields['name'] ?? ''));
          }
 
          // fabricant
+         $marque = '';
          if ($item->isField('manufacturers_id') && (int)$item->fields['manufacturers_id'] > 0) {
-            self::setIfEmpty($info, 'marque', Dropdown::getDropdownName('glpi_manufacturers', (int)$item->fields['manufacturers_id']));
+            $marque = (string)Dropdown::getDropdownName('glpi_manufacturers', (int)$item->fields['manufacturers_id']);
          }
 
          // modèle (table dépendante de l'itemtype : computermodels_id, monitormodels_id...)
+         $modele   = '';
          $model_fk = method_exists($item, 'getModelForeignKeyField') ? $item->getModelForeignKeyField() : null;
          if ($model_fk !== null && $item->isField($model_fk) && (int)$item->fields[$model_fk] > 0) {
-            $model_table = getTableNameForForeignKeyField($model_fk);
-            self::setIfEmpty($info, 'modele', Dropdown::getDropdownName($model_table, (int)$item->fields[$model_fk]));
+            $modele = (string)Dropdown::getDropdownName(getTableNameForForeignKeyField($model_fk), (int)$item->fields[$model_fk]);
          }
 
-         // désignation du matériel : nom de l'objet + son type
-         self::setIfEmpty($info, 'materiel', trim($itemtype::getTypeName(1) . ' ' . (string)($item->fields['name'] ?? '')));
+         if (!$item->isField('serial') && !$item->isField('otherserial')) {
+            // Un logiciel, un contrat… : pas un matériel qui part. Sa marque reste un indice, comme avant.
+            $found['marque'] = $found['marque'] !== '' ? $found['marque'] : $marque;
+            $found['modele'] = $found['modele'] !== '' ? $found['modele'] : $modele;
+            continue;
+         }
 
-         if ($info['serial'] !== '' && $info['marque'] !== '') {
-            break;
+         // type : « Portable », « Moniteur »… et, à défaut, la nature de l'objet dans GLPI
+         $type    = '';
+         $type_fk = strtolower($itemtype) . 'types_id';
+         if ($item->isField($type_fk) && (int)$item->fields[$type_fk] > 0) {
+            $type = (string)Dropdown::getDropdownName(getTableNameForForeignKeyField($type_fk), (int)$item->fields[$type_fk]);
+         }
+
+         // numéro de série, sinon numéro d'inventaire : l'origine dit lequel des deux
+         $serial    = trim((string)($item->fields['serial'] ?? ''));
+         $inventory = trim((string)($item->fields['otherserial'] ?? ''));
+         self::addItem($found, [
+            'serial'   => $serial !== '' ? $serial : $inventory,
+            'marque'   => $marque,
+            'modele'   => $modele,
+            'type'     => $type !== '' ? $type : (string)$itemtype::getTypeName(1),
+            'itemtype' => $itemtype,
+            'items_id' => $items_id,
+            'source'   => $serial === '' && $inventory !== '' ? PluginRpMateriel::SOURCE_INVENTAIRE : PluginRpMateriel::SOURCE_ASSOCIE,
+         ]);
+         // Son numéro d'inventaire cité ailleurs dans le ticket désigne le même matériel, pas un autre.
+         if ($serial !== '' && $inventory !== '') {
+            $found['alias'][PluginRpMateriel::key($inventory)] ??= $found['alias'][PluginRpMateriel::key($serial)];
          }
       }
    }
 
    /**
     * Réponses d'un formulaire GLPI 11 ayant généré le ticket : on lit le libellé
-    * de chaque question pour repérer numéro de série, marque et modèle.
+    * de chaque question pour repérer numéros de série, marques et modèles.
     */
-   private static function fillFromFormAnswers(int $ticket_id, array &$info): void {
+   private static function itemsFromForm(int $ticket_id, array &$found): void {
       global $DB;
 
       if (!$DB->tableExists('glpi_forms_answerssets')
@@ -205,7 +393,8 @@ class PluginRpTicketInfo {
          if (!is_array($answers)) {
             continue;
          }
-         foreach ($answers as $answer) {
+         $events = [];
+         foreach (array_values($answers) as $rank => $answer) {
             if (!is_array($answer)) {
                continue;
             }
@@ -232,37 +421,355 @@ class PluginRpTicketInfo {
                continue;
             }
 
-            if (self::labelMatches($label, ['sn', 's n', 'serial', 'serial number', 'serialnumber',
-                                            'numero de serie', 'num serie', 'n serie', 'no serie',
-                                            'numero serie', 'service tag', 'servicetag'])) {
-               self::setIfEmpty($info, 'serial', $value);
+            if (self::labelMatches($label, ['sn', 's n', 'serial', 'serial number', 'serial numbers', 'serialnumber',
+                                            'numero de serie', 'numeros de serie', 'num serie', 'n serie', 'no serie',
+                                            'numero serie', 'numeros serie', 'service tag', 'service tags', 'servicetag'])) {
+               $list = self::serialsFromAnswer($value);
+               if ($list !== []) {
+                  $events[] = ['at' => $rank, 'kind' => 'serial', 'value' => $list, 'sure' => true];
+               } elseif ($found['raw_serial'] === '') {
+                  $found['raw_serial'] = $value; // réponse qui n'a pas la forme d'un numéro : detect() la rend comme avant
+               }
             } elseif (self::labelMatches($label, ['marque', 'fabricant', 'manufacturer', 'constructeur'])) {
-               self::setIfEmpty($info, 'marque', $value);
+               $events[] = ['at' => $rank, 'kind' => 'marque', 'value' => $value, 'sure' => true];
             } elseif (self::labelMatches($label, ['modele', 'model', 'reference', 'ref'])) {
-               self::setIfEmpty($info, 'modele', $value);
+               $events[] = ['at' => $rank, 'kind' => 'modele', 'value' => $value, 'sure' => true];
             } elseif (self::labelMatches($label, ['materiel', 'equipement', 'appareil', 'machine', 'produit'])) {
-               self::setIfEmpty($info, 'materiel', $value);
+               $found['materiel'] = $found['materiel'] !== '' ? $found['materiel'] : $value;
             }
+         }
+         self::pair($found, $events, PluginRpMateriel::SOURCE_FORMULAIRE);
+      }
+   }
+
+   /**
+    * Numéros, marques et modèles cités en toutes lettres dans le ticket.
+    *
+    * Chaque texte (description, suivi, tâche…) est lu à part : la marque citée dans un suivi ne va pas au numéro cité
+    * dans un autre.
+    */
+   private static function itemsFromText(int $ticket_id, array &$found): void {
+      foreach (self::ticketTexts($ticket_id) as $text) {
+         $text   = self::squeeze($text);
+         $events = [];
+         foreach (self::serialGroups($text) as $group) {
+            // Une réponse de formulaire écrite par blocs (« 1234 5678 9012 ») est recopiée dans la demande : son début
+            // n'est pas un autre numéro.
+            $serials = array_filter($group['serials'], static function (string $serial) use ($found): bool {
+               foreach ($found['items'] as $item) {
+                  if (str_contains($item['serial'], ' ') && $item['serial'] !== $serial
+                      && str_starts_with(PluginRpMateriel::key($item['serial']), PluginRpMateriel::key($serial))) {
+                     return false;
+                  }
+               }
+               return true;
+            });
+            if ($serials !== []) {
+               $events[] = ['at' => $group['at'], 'kind' => 'serial', 'value' => array_values($serials), 'sure' => true];
+            }
+         }
+         array_push($events, ...self::labelled($text, 'marque', 'marque|fabricant|constructeur', 'A-Za-zÀ-ÿ0-9\- '));
+         array_push($events, ...self::labelled($text, 'modele', 'mod[èe]le|model', 'A-Za-zÀ-ÿ0-9\-\.\/ '));
+         self::pair($found, $events, PluginRpMateriel::SOURCE_TEXTE);
+      }
+   }
+
+   /**
+    * Valeurs annoncées par un libellé (« Marque : HP »). La valeur s'arrête au libellé suivant : « Marque : HP N° de
+    * série : … » donne « HP ».
+    */
+   private static function labelled(string $text, string $kind, string $label, string $chars): array {
+      $next = '(?! ?[-–]? ?(?:marque|fabricant|constructeur|mod[èe]le|model|' . self::SERIAL_LABEL . ')(?![\p{L}]))';
+      if (!preg_match_all('/(?<![\p{L}\p{N}])(?:' . $label . ') ?([:=\-–]?) ?\n?([A-Za-zÀ-ÿ0-9](?:' . $next . '[' . $chars . ']){1,40})/iu', $text, $m, PREG_OFFSET_CAPTURE)) {
+         return [];
+      }
+      $events = [];
+      foreach ($m[2] as $i => [$value, $at]) {
+         $value = trim($value, " \t-–.");
+         if ($value !== '') {
+            $events[] = ['at' => $at, 'kind' => $kind, 'value' => $value, 'sure' => $m[1][$i][0] !== ''];
+         }
+      }
+      return $events;
+   }
+
+   /**
+    * Rend à chaque numéro sa marque et son modèle, d'après l'ordre dans lequel ils sont cités.
+    *
+    *  - le numéro d'abord : la marque qui suit est la sienne ; la marque d'abord : elle vaut pour le numéro qui suit ;
+    *  - tous les numéros puis toutes les marques, en même nombre : ils se suivent dans le même ordre ;
+    *  - une seule marque pour une liste de numéros : elle vaut pour toute la liste ;
+    *  - sinon, on ne devine pas : la marque reste vide, le technicien la complète.
+    *
+    * @param array<int,array{at:int,kind:string,value:mixed,sure:bool}> $events
+    */
+   private static function pair(array &$found, array $events, string $source): void {
+      usort($events, static fn(array $a, array $b): int => $a['at'] <=> $b['at']);
+      $groups = array_values(array_filter($events, static fn(array $e): bool => $e['kind'] === 'serial'));
+      $given  = [];
+      foreach (['marque', 'modele'] as $kind) {
+         $values = array_values(array_filter($events, static fn(array $e): bool => $e['kind'] === $kind));
+         if ($values !== [] && $found[$kind] === '') {
+            $found[$kind] = $values[0]['value'];
+         }
+         $given[$kind] = self::spread($events, $groups, $values, $kind, $source);
+      }
+      foreach ($groups as $g => $group) {
+         foreach ($group['value'] as $i => $serial) {
+            self::addItem($found, [
+               'serial' => $serial,
+               'marque' => $given['marque'][$g][$i] ?? '',
+               'modele' => $given['modele'][$g][$i] ?? '',
+               'source' => $source,
+            ]);
          }
       }
    }
 
    /**
-    * Texte libre du ticket : titre, description, suivis et tâches.
-    * Couvre les nombreuses écritures possibles (SN, S/N, sn:, n° de série,
-    * numéro de serie, serial number, service tag...).
+    * Pour chaque liste de numéros, la valeur (marque ou modèle) de chacun.
+    *
+    * @return array<int,array<int,string>>
     */
-   private static function fillFromText(int $ticket_id, array &$info): void {
-      global $DB;
-
-      // Le texte alimente aussi le contact client : ne sortir que si TOUT est
-      // déjà connu, sinon la recherche du contact serait sautée dès qu'un
-      // matériel est rattaché au ticket.
-      if ($info['serial'] !== '' && $info['marque'] !== ''
-          && $info['contact_name'] !== '' && $info['phone'] !== '' && $info['email'] !== '') {
-         return;
+   private static function spread(array $events, array $groups, array $values, string $kind, string $source): array {
+      if ($groups === [] || $values === []) {
+         return [];
+      }
+      if (count($groups) > 1) {
+         // « … imprimante de marque Canon » : sans deux-points, et avec plusieurs numéros, on ne sait pas de qui il s'agit.
+         $values = array_values(array_filter($values, static fn(array $e): bool => $e['sure']));
+      }
+      $order = '';
+      foreach ($events as $event) {
+         if ($event['kind'] === 'serial') {
+            $order .= 'S';
+         } elseif ($event['kind'] === $kind && in_array($event, $values, true)) {
+            $order .= 'V';
+         }
+      }
+      $lists = array_fill(0, count($groups), []);
+      $same  = count($values) === count($groups);
+      if ($same && ($source === PluginRpMateriel::SOURCE_FORMULAIRE || preg_match('/^(?:S+V+|V+S+)$/', $order))) {
+         foreach ($values as $i => $event) {
+            $lists[$i][] = $event['value'];
+         }
+      } else {
+         $before  = str_starts_with($order, 'V');
+         $g       = -1;
+         $v       = -1;
+         $waiting = [];
+         foreach (str_split($order) as $step) {
+            if ($step === 'S') {
+               $g++;
+               $lists[$g] = array_reverse($waiting);
+               $waiting   = [];
+            } elseif ($before) {
+               $waiting[] = $values[++$v]['value'];
+            } else {
+               $lists[$g][] = $values[++$v]['value'];
+            }
+         }
+         if ($waiting !== [] && $g >= 0 && $lists[$g] === []) {
+            $lists[$g] = $waiting;
+         }
+         if ($before) {
+            foreach ($lists as $i => $list) {
+               // La plus proche du numéro vient en tête ; dans une liste, l'ordre de lecture compte.
+               $lists[$i] = count($groups[$i]['value']) > 1 ? array_reverse($list) : $list;
+            }
+         }
       }
 
+      $given = [];
+      foreach ($groups as $i => $group) {
+         $count = count($group['value']);
+         $list  = $lists[$i];
+         if ($list === []) {
+            continue;
+         }
+         if ($count === 1) {
+            $given[$i] = [$list[0]];
+         } elseif (count($list) === $count) {
+            $given[$i] = $list;
+         } elseif (count(array_unique($list)) === 1) {
+            $given[$i] = array_fill(0, $count, $list[0]);
+         }
+      }
+      return $given;
+   }
+
+   /**
+    * Un vrai numéro de série contient au moins un chiffre et 4 caractères.
+    */
+   private static function looksLikeSerial(string $value): bool {
+      return strlen($value) >= 4 && preg_match('/\d/', $value) === 1;
+   }
+
+   /**
+    * « A/B » : deux numéros, ou un numéro qui contient une barre ? Deux numéros seulement si chaque morceau en est un
+    * à lui seul (6 caractères au moins, avec un chiffre). « 1234567/89 » reste entier.
+    *
+    * @return string[]
+    */
+   private static function splitSlash(string $token): array {
+      $parts = explode('/', $token);
+      foreach ($parts as $part) {
+         if (strlen($part) < 6 || !self::looksLikeSerial($part)) {
+            return [$token];
+         }
+      }
+      return $parts;
+   }
+
+   /**
+    * Le deuxième numéro d'une liste n'a pas de libellé devant lui : on écarte ce qui n'en est visiblement pas un
+    * (« SN : ABC1234, 16Go, i5-8250U », un téléphone, une date).
+    */
+   private static function continuesList(string $token, string $first): bool {
+      if (!self::looksLikeSerial($token) || preg_match('/^(?:' . self::NEVER_SERIAL . ')$/i', $token)) {
+         return false;
+      }
+      if (preg_match('/^(?:' . self::DOUBTFUL_SERIAL . ')$/i', $token) && !preg_match('/^(?:' . self::DOUBTFUL_SERIAL . ')$/i', $first)) {
+         return false;
+      }
+      return strlen($token) === strlen($first) || strlen($token) >= 6;
+   }
+
+   /**
+    * Un seul espace, une seule fin de ligne : l'éditeur de GLPI et les mails collés laissent des lignes vides et des
+    * retraits entre deux lignes d'une même liste.
+    */
+   private static function squeeze(string $text): string {
+      $text = preg_replace('/[\h\x{200B}-\x{200D}\x{FEFF}]+/u', ' ', $text) ?? $text;
+      return trim(preg_replace('/ ?(?:\R ?)+/u', "\n", $text) ?? $text);
+   }
+
+   /**
+    * Numéros annoncés par un libellé dans un texte : un groupe par libellé.
+    *
+    * @return array<int,string[]>
+    */
+   static function serialsFromText(string $text): array {
+      return array_column(self::serialGroups(self::squeeze($text)), 'serials');
+   }
+
+   /**
+    * Lit « SN », « S/N », « n° de série », « serial number », « service tag »… et les listes qui suivent : virgules,
+    * points-virgules, « / », « et », retours à la ligne, puces.
+    *
+    * @param string $text texte passé par squeeze()
+    * @return array<int,array{at:int,serials:string[]}>
+    */
+   private static function serialGroups(string $text): array {
+      $of = '(?: (?:(?:du|de la|de l[\'’]|des|de) ?)?(?:(?:nouveau|nouvel|nouvelle|ancien|ancienne|premier|second|deuxi[èe]me) )?'
+         . self::SERIAL_OF . '\d{0,2}(?: [\p{L}\d\-]{1,15}){0,2}(?= ?[:=]))';
+      $value = '([A-Za-z0-9][A-Za-z0-9\-\/\._]{3,63})';
+      $starts = [];
+      $ok = preg_match_all(
+         '/' . self::SERIAL_LABEL . '(?: ?(?:n[°º] ?)?\d{1,2}(?= ?[:=]))?(' . $of . ')? ?[:=\-–]? ?(\n?)(?:(?:[-*•·–]|\d{1,2}[\)\.]) )?' . $value . '/iu',
+         $text, $m, PREG_OFFSET_CAPTURE
+      );
+      if ($ok === false) {
+         Toolbox::logInFile('plugin-rp', 'Lecture des numéros de série interrompue : ' . preg_last_error_msg() . "\n");
+         return [];
+      }
+      foreach ($m[3] as $i => [$token, $at]) {
+         // À la ligne, ou après « SN du portable », le libellé est plus loin : ce qui suit doit vraiment y ressembler.
+         $starts[] = [$token, $at, ($m[1][$i][0] ?? '') !== '' || $m[2][$i][0] !== ''];
+      }
+      // « SNPF2ABCDE » : le libellé collé au numéro, tel que certaines étiquettes l'écrivent.
+      if (preg_match_all('/(?<![A-Za-z0-9])SN([A-Z][A-Z0-9]{6,19})(?![A-Za-z0-9])/', $text, $m, PREG_OFFSET_CAPTURE)) {
+         foreach ($m[1] as [$token, $at]) {
+            $starts[] = [$token, $at, true];
+         }
+      }
+      usort($starts, static fn(array $a, array $b): int => $a[1] <=> $b[1]);
+
+      $groups = [];
+      $end    = 0;
+      $note   = '(?: ?\([^()\n]{0,40}\))?'; // « 5CG0000EX1 (portable), 5CG0000EX2 (fixe) »
+      foreach ($starts as [$token, $at, $loose]) {
+         if ($at < $end) {
+            continue; // déjà lu dans la liste précédente
+         }
+         $first = trim($token, " \t\n\r\0\x0B-./_");
+         if (!self::looksLikeSerial($first) || preg_match('/^(?:' . self::NEVER_SERIAL . ')$/i', $first)
+             || ($loose && preg_match('/^(?:' . self::DOUBTFUL_SERIAL . ')$/i', $first))) {
+            continue;
+         }
+         $group = self::splitSlash($first);
+         $end   = $at + strlen($token);
+
+         /*
+          * Suite de la liste. Après une virgule, « et », « / »… : le mot suivant. À la ligne : seulement une ligne qui
+          * porte une puce ou qui ne contient rien d'autre, sinon la phrase d'après y passerait.
+          */
+         while (true) {
+            $next_value = $value . '(?![A-Za-z0-9])';
+            if (!preg_match('/' . $note . ' ?(?:[,;|+&]|\/(?= )|(?<= )\/|(?<= )et(?= )) ?\n?(?:et )?' . $next_value . '/iuA', $text, $m, PREG_OFFSET_CAPTURE, $end)
+                && !preg_match('/' . $note . ' ?[,;]?\n(?:[-*•·–] ?|\d{1,2}[\)\.] )' . $next_value . '/iuA', $text, $m, PREG_OFFSET_CAPTURE, $end)
+                && !preg_match('/' . $note . ' ?[,;]?\n' . $next_value . '(?=' . $note . ' ?[,;.]?(?:\n|$))/iuA', $text, $m, PREG_OFFSET_CAPTURE, $end)) {
+               break;
+            }
+            $next = trim($m[1][0], " \t\n\r\0\x0B-./_");
+            if (!self::continuesList($next, $group[0])) {
+               break;
+            }
+            array_push($group, ...self::splitSlash($next));
+            $end = $m[1][1] + strlen($m[1][0]);
+         }
+         $groups[] = ['at' => $at, 'serials' => array_values(array_unique($group))];
+      }
+      return $groups;
+   }
+
+   /**
+    * Numéros d'une réponse de formulaire : la question a déjà dit de quoi il s'agit, aucun libellé n'est attendu.
+    *
+    * @return string[]
+    */
+   static function serialsFromAnswer(string $value): array {
+      $serials = [];
+      foreach (preg_split('/\s*(?:[,;|+\r\n]+|\s\/\s|\s[-–]\s|\set\s)\s*/iu', self::toPlainText($value)) ?: [] as $piece) {
+         $piece = trim($piece, " \t-*•·–./");
+         if ($piece === '') {
+            continue;
+         }
+         if (preg_match('/^[A-Za-z0-9][A-Za-z0-9\-\/\._]*$/', $piece)) {
+            if (self::looksLikeSerial($piece) && !preg_match('/^(?:' . self::NEVER_SERIAL . ')$/i', $piece)) {
+               array_push($serials, ...self::splitSlash($piece));
+            }
+            continue;
+         }
+         $words = array_values(array_filter(
+            preg_split('/[\s()\[\]:]+/u', $piece) ?: [],
+            static fn(string $word): bool => preg_match('/^[A-Za-z0-9][A-Za-z0-9\-\/\._]*$/', $word) && self::looksLikeSerial($word)
+               && !preg_match('/^(?:' . self::NEVER_SERIAL . '|' . self::DOUBTFUL_SERIAL . '|(?:19|20)\d{2})$/i', $word)
+         ));
+         $whole = array_values(array_filter($words, static fn(string $word): bool => strlen($word) >= 6));
+         // « 5CG 0000 EX1 » : un numéro écrit par blocs, si aucun bloc n'en est un à lui seul.
+         if ($whole === [] && preg_match('/^(?:[A-Za-z0-9\-]{2,8} ){1,5}[A-Za-z0-9\-]{1,8}$/', $piece) && preg_match('/\d/', $piece)
+             && !preg_match('/\b[a-z]{4,}\b/i', $piece)) {
+            $serials[] = $piece;
+            continue;
+         }
+         // « 5CG0000EX1 (portable) 5CG0000EX2 (fixe) » : tous les numéros, sans les commentaires.
+         array_push($serials, ...($whole !== [] ? $whole : array_slice($words, 0, 1)));
+      }
+      return array_values(array_unique($serials));
+   }
+
+   /**
+    * Texte libre du ticket : titre, description, suivis et tâches, en texte brut, un morceau par élément.
+    *
+    * @return string[]
+    */
+   private static function ticketTexts(int $ticket_id): array {
+      global $DB;
+
+      if (isset(self::$text_cache[$ticket_id])) {
+         return self::$text_cache[$ticket_id];
+      }
       $texts = [];
       $ticket = $DB->request([
          'SELECT' => ['name', 'content'],
@@ -283,46 +790,19 @@ class PluginRpTicketInfo {
          $texts[] = (string)($row['content'] ?? '');
       }
 
-      $blob = self::toPlainText(implode("\n", $texts));
-      if (trim($blob) === '') {
+      return self::$text_cache[$ticket_id] = array_map([self::class, 'toPlainText'], $texts);
+   }
+
+   /**
+    * Contact du client écrit dans le ticket. Le matériel, lui, est lu par detectAll().
+    */
+   private static function fillFromText(int $ticket_id, array &$info): void {
+      if ($info['contact_name'] !== '' && $info['phone'] !== '' && $info['email'] !== '') {
          return;
       }
-
-      if ($info['serial'] === '') {
-         /*
-          * Libellé (nombreuses variantes) puis séparateur optionnel puis valeur.
-          *
-          * `n[°ºo]` et non `n[°º]` : « No de Serie » s'écrit très souvent avec
-          * un O, pas un symbole degré — cette seule lettre manquante faisait
-          * échouer toute la détection sur les tickets rédigés ainsi.
-          * Le point après l'abréviation est admis (« N. de série », « Num. »).
-          */
-         $pattern = '/(?:s\s*[\/\.]?\s*n\.?|serial(?:\s*(?:number|no|n[°ºo]))?|'
-                  . 'n[°ºo]?\.?\s*(?:de\s*)?s[ée]rie|num[ée]ro\s*(?:de\s*)?s[ée]rie|'
-                  . 'num\.?\s*(?:de\s*)?s[ée]rie|nr\.?\s*(?:de\s*)?s[ée]rie|'
-                  . 'service\s*tag)'
-                  . '\s*[:=\-–]?\s*([A-Za-z0-9][A-Za-z0-9\-\/\.]{3,30})/iu';
-         if (preg_match_all($pattern, $blob, $matches)) {
-            foreach ($matches[1] as $candidate) {
-               $candidate = trim($candidate, " \t\n\r\0\x0B-./");
-               // un vrai numéro de série contient au moins un chiffre
-               if ($candidate !== '' && preg_match('/\d/', $candidate) && strlen($candidate) >= 4) {
-                  self::setIfEmpty($info, 'serial', $candidate);
-                  break;
-               }
-            }
-         }
-      }
-
-      if ($info['marque'] === '') {
-         if (preg_match('/(?:marque|fabricant|constructeur)\s*[:=\-–]?\s*([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\- ]{1,40})/iu', $blob, $m)) {
-            self::setIfEmpty($info, 'marque', trim($m[1]));
-         }
-      }
-      if ($info['modele'] === '') {
-         if (preg_match('/(?:mod[èe]le|model)\s*[:=\-–]?\s*([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\-\.\/ ]{1,40})/iu', $blob, $m)) {
-            self::setIfEmpty($info, 'modele', trim($m[1]));
-         }
+      $blob = trim(implode("\n", self::ticketTexts($ticket_id)));
+      if (trim($blob) === '') {
+         return;
       }
 
       /*
@@ -500,7 +980,10 @@ class PluginRpTicketInfo {
     */
    private static function toPlainText(string $html): string {
       $text = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-      $text = str_ireplace(['<br>', '<br/>', '<br />', '</p>', '</div>', '</li>', '</tr>'], "\n", $text);
+      // Toute fin de bloc est une fin de ligne, y compris un titre ou un « <br class=""> » de mail collé.
+      $text = preg_replace('~<br\b[^>]*>|</(?:p|div|li|tr|h[1-6]|blockquote|pre|dt|dd|table|ul|ol)\s*>~i', "\n", $text) ?? $text;
+      // Deux cellules d'un tableau restent séparées : « SN » et « ABC123 » ne se collent pas.
+      $text = str_ireplace(['</td>', '</th>'], ' ', $text);
       $text = strip_tags($text);
       $text = str_replace("\xC2\xA0", ' ', $text); // espace insécable
       return trim($text);

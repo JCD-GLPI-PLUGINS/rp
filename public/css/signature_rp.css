@@ -1208,3 +1208,76 @@ html.no-scroll {
        gardait ses 300 ms d'attente. */
     touch-action: manipulation;
 }
+
+/* === MATÉRIELS : une ligne par PC === */
+.rp-materiel .form-row {
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.rp-materiel .form-col {
+    min-width: 220px;
+}
+
+.rp-materiel .rp-materiel-small {
+    min-width: 140px;
+}
+
+.rp-materiel-tools {
+    padding-top: 25px;
+}
+
+.rp-materiels .btn {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    height: 34px;
+    min-height: 0;
+    padding: 0 12px;
+}
+
+.rp-materiels .btn[hidden] {
+    display: none;
+}
+
+.rp-materiel-error {
+    color: var(--tblr-danger, #d63939);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.rp-materiel-note {
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.rp-materiels-limit {
+    font-size: 13px;
+    margin-top: 6px;
+}
+
+@media (max-width: 768px) {
+    /* Même seuil que la mise en page du formulaire. */
+    .rp-materiel .form-row {
+        align-items: stretch;
+    }
+
+    .rp-materiel .form-col {
+        min-width: 0;
+    }
+
+    .rp-materiel + .rp-materiel {
+        border-top: 1px solid var(--tblr-border-color, #dee2e6);
+        padding-top: 12px;
+    }
+
+    .rp-materiel-tools {
+        padding-top: 0;
+    }
+
+    /* Assez haut pour le doigt. */
+    .rp-materiels .btn {
+        height: 42px;
+    }
+}

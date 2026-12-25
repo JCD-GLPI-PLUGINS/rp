@@ -69,14 +69,12 @@ class PluginRpPreparation extends CommonDBTM {
     * NB : ne pas nommer getFormFields() — méthode NON statique de CommonDBTM
     * en GLPI 11, la redéclarer statique est une erreur de compilation.
     *
-    * Le matériel est identifié par son numéro de série (unique) + sa marque ;
-    * le problème initial vient de la description du ticket (carte commune aux
+    * Le matériel a ses propres lignes, une par PC (PluginRpMateriel) : les colonnes `serial` et `marque` gardent le
+    * premier, pour ce qui les lisait déjà. Le problème initial vient de la description du ticket (carte commune aux
     * autres rapports), il n'est donc pas ressaisi ici.
     */
    static function getPrepFormFields(): array {
       return [
-         'prep_marque'  => 'marque',
-         'prep_serial'  => 'serial',
          'prep_travaux' => 'travaux',
       ];
    }
@@ -338,10 +336,8 @@ class PluginRpPreparation extends CommonDBTM {
       }
 
       $prep = self::getForTicket($ticket_id) ?? [];
-      // Détection automatique : matériel associé, formulaire GLPI, texte du ticket
-      $auto = PluginRpTicketInfo::detect($ticket_id);
 
-      // valeurs par défaut : données déjà saisies > détection automatique
+      // valeurs par défaut : données déjà saisies
       $val = static function (string $key, string $fallback = '') use ($prep): string {
          return trim((string)($prep[$key] ?? '')) !== '' ? (string)$prep[$key] : $fallback;
       };
@@ -451,29 +447,11 @@ class PluginRpPreparation extends CommonDBTM {
          echo '<input name="entity_parrent" type="hidden" value="entity_parrent1" />';
       }
 
-      // === MATÉRIEL : le numéro de série suffit à identifier, + la marque ===
+      // === MATÉRIEL : une ligne par PC. Numéro obligatoire, c'est la seule donnée qui identifie de façon certaine ===
       echo '<div class="form-card card-preparation">';
          echo '<div class="form-label">Matériel</div>';
          echo '<div class="form-content">';
-            echo '<div class="form-row">';
-               echo '<div class="form-col">';
-                  // Obligatoire : c'est la seule donnée qui identifie le matériel
-                  // de façon certaine, la marque ne suffit pas.
-                  echo '<label for="prep_serial">Numéro de série <span style="color:#d63939">*</span></label>';
-                  echo '<input type="text" id="prep_serial" name="prep_serial" required placeholder="Numéro de série" value="'
-                     . htmlspecialchars($val('serial', $auto['serial']), ENT_QUOTES) . '">';
-               echo '</div>';
-               echo '<div class="form-col">';
-                  echo '<label for="prep_marque">Marque</label>';
-                  echo '<input type="text" id="prep_marque" name="prep_marque" placeholder="Marque" value="'
-                     . htmlspecialchars($val('marque', $auto['marque']), ENT_QUOTES) . '">';
-               echo '</div>';
-            echo '</div>';
-            if (trim($auto['serial']) !== '' && trim((string)($prep['serial'] ?? '')) === '') {
-               echo '<div class="text-muted" style="font-size:13px;margin-top:6px;">'
-                  . '<i class="ti ti-wand"></i> Informations détectées automatiquement depuis le ticket, modifiables.'
-                  . '</div>';
-            }
+            PluginRpMateriel::showFields($ticket_id, 'prep', true);
          echo '</div>';
       echo '</div>';
 
