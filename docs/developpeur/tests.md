@@ -38,6 +38,7 @@ Quand Actions est coupé dans le dépôt, la CI ne tourne pas. Lancez au moins l
 | Carte *Signature déportée* (Gestion) | La fenêtre ne l'affiche que par `PluginRpCri::canShowGestionRemoteCard()` : `pluginRpGestionUsable()`, puis `PluginGestionRemoteSign::canTrigger()` derrière `method_exists` ; sans utilisateur connecté, carte cachée, sans erreur. |
 | Script de Gestion dans la fenêtre | Dans `inc/cri.class.php`, chaque mention de `scripts_gestion.js` et de `window.GLPI_PLUG_RP` (hors commentaires) est dans un bloc dont la condition appelle `pluginRpGestionUsable()`, et non plus `Plugin::isPluginActive("gestion")` seul. |
 | Fonctions dans une méthode | Plus de `isCurrentUserAuthorized()` ; toute fonction nommée déclarée dans une fonction est gardée par `function_exists()` (sinon « Cannot redeclare » au second affichage). |
+| Contrôle départ | Le contrôle passe avant toute écriture dans `cripdf.form.php` ; le plugin n'appelle que la façade `PluginControledepartPasserelle` ; sans Contrôle départ, tout passe. |
 | Scanner / Rechercher | Dans `ajax/scan.php`, chaque bon trouvé par son numéro passe `rp_scan_bl_visible()` avant d'être montré, et les deux requêtes lisent `entities_id` ; `rp_scan_bl_visible()` suit `PluginGestionCri::canAccessBl()` quand Gestion l'a (sinon : ticket lisible, ou entité du bon). |
 
 La génération des PDF n'a pas de test automatique : elle se vérifie en produisant chaque document sur le GLPI 12 de

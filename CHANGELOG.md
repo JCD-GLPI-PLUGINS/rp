@@ -1,5 +1,21 @@
 # Journal des changements
 
+## 3.3.12 — 2026-12-25
+
+RP se relie au nouveau plugin **Contrôle départ** : un PC ne part pas avec le client tant qu'il n'est pas validé. Sans ce
+plugin, rien ne change.
+
+- **Rapport d'atelier** : la liste à vérifier s'affiche pour chaque PC. Le PDF imprime le résultat.
+- **Rapport d'intervention** : la signature s'ouvre toute seule dès que le PC est validé, sans perdre la saisie.
+- **Il part en livraison** : la tâche de livraison se crée quand tous les PC du ticket sont validés.
+- **Page mobile** et **signature à distance** : elles disent quand le PC attend encore.
+- **Sans réseau** : une signature déjà prise est toujours gardée. Les responsables sont prévenus si le PC n'était pas validé.
+- **API** : `ticket_generate` et `ticket_sign` répondent 403 `controle_depart` avec une phrase à montrer.
+- Signature à distance : une relance à la main est refusée, avec sa raison, tant que le document n'est pas prêt.
+- `ticket_sign` en mode `auto` : quand le rapport seul est refusé par Contrôle départ, c'est cette raison qui est rendue.
+
+**Mise à jour** : deux colonnes s'ajoutent. Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
+
 ## 3.3.11 — 2026-12-25
 
 Un ticket peut porter **plusieurs numéros de série**, un par PC, chacun avec sa marque et son modèle.
