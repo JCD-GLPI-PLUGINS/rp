@@ -458,39 +458,22 @@ class PluginRpCri extends CommonDBTM {
           * il fallait rouvrir le ticket pour le savoir. Les mêmes champs que le
           * rapport d'atelier, alimentés par la même détection automatique —
           * matériel rattaché au ticket, réponses d'un formulaire GLPI, texte de
-          * la demande — et repris tels quels dans le PDF.
+          * la demande — et repris tels quels dans le PDF. Une ligne par PC.
+          *
+          * Numéro OBLIGATOIRE quand on arrive de l'atelier (« Le client repart avec ») : le PC est là, son
+          * étiquette aussi. Facultatif pour une intervention chez un client, qui ne porte pas toujours sur un PC.
+          * Le choix « Rapport + BL » du plugin Gestion recharge ce formulaire et dit la même chose dans `params`.
           *
           * Pas sur la hotline : une assistance à distance ne porte sur aucun
           * matériel identifié. Pas sur la prise en charge non plus, qui a déjà
           * sa propre carte « Informations PC ».
           */
          if ($_POST["modal"] == "form_rapport") {
-            $rp_auto  = PluginRpTicketInfo::detect($ID);
-            $rp_serial = trim((string)$rp_auto['serial']);
-            $rp_marque = trim(trim((string)$rp_auto['marque']) . ' ' . trim((string)$rp_auto['modele']));
-
+            $rp_params = is_array($_POST['params'] ?? null) ? $_POST['params'] : [];
             echo '<div class="form-card card-preparation">';
                echo '<div class="form-label">Matériel</div>';
                echo '<div class="form-content">';
-                  echo '<div class="form-row">';
-                     echo '<div class="form-col">';
-                        echo '<label for="rp_serial_' . $uniq . '">Numéro de série</label>';
-                        echo '<input type="text" id="rp_serial_' . $uniq . '" name="rp_serial" placeholder="Numéro de série" value="'
-                           . htmlspecialchars($rp_serial, ENT_QUOTES) . '">';
-                     echo '</div>';
-                     echo '<div class="form-col">';
-                        echo '<label for="rp_marque_' . $uniq . '">Marque / Modèle</label>';
-                        echo '<input type="text" id="rp_marque_' . $uniq . '" name="rp_marque" placeholder="Marque / Modèle" value="'
-                           . htmlspecialchars($rp_marque, ENT_QUOTES) . '">';
-                     echo '</div>';
-                  echo '</div>';
-                  // Même règle que les autres cartes : la mention n'apparaît que
-                  // si la détection a réellement trouvé quelque chose.
-                  if ($rp_serial !== '' || $rp_marque !== '') {
-                     echo '<div class="text-muted" style="font-size:13px;margin-top:6px;">';
-                     echo '<i class="ti ti-wand"></i> Informations détectées automatiquement depuis le ticket, modifiables.';
-                     echo '</div>';
-                  }
+                  PluginRpMateriel::showFields((int)$ID, 'rp', $rp_from_atelier || !empty($rp_params['from_atelier']));
                echo '</div>';
             echo '</div>';
          }

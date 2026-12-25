@@ -156,6 +156,11 @@ jobs:
           [ -f plugin/.github/ci/test_regles.php ] || { echo "Aucun test fonctionnel."; exit 0; }
           php plugin/.github/ci/test_regles.php "$PWD/glpi"
 
+      - name: Plusieurs numéros de série par ticket
+        run: |
+          [ -f plugin/.github/ci/test_materiels.php ] || { echo "Aucun test."; exit 0; }
+          php plugin/.github/ci/test_materiels.php "$PWD/glpi"
+
       - name: Journaux (en cas d'échec)
         if: failure()
         run: |

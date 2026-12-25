@@ -551,6 +551,22 @@ $postcode = trim((string)($input['postcode'] ?? ''));
 $phone = trim((string)($input['phone'] ?? ''));
 $serialnumber = trim((string)($input['serialnumber'] ?? ''));
 
+/*
+ * Matériels : `materiels` est une liste, un élément par PC. Absent, rien ne change : le rapport d'atelier reprend la
+ * liste enregistrée. `serialnumber` reste accepté, avec le même effet qu'avant (fiche de prise en charge).
+ */
+$materiels = null;
+if (array_key_exists('materiels', $input)) {
+   [$materiels, $materiels_error] = PluginRpMateriel::fromApi($input['materiels']);
+   if ($materiels_error !== '') {
+      rp_generate_end(422, ['ok' => false, 'error' => 'invalid_materiels', 'message' => $materiels_error]);
+   }
+   if (!in_array($doc_type['form'], ['FormPreparation', 'FormRapport'], true)) {
+      rp_generate_end(422, ['ok' => false, 'error' => 'invalid_materiels', 'message' => '« materiels » : seulement pour le rapport '
+         . 'd\'atelier et le rapport d\'intervention. Pour la fiche de prise en charge, utiliser « serialnumber ».']);
+   }
+}
+
 if ($society === '') {
    $society = trim((string)($data_client['society'] ?? $entity_row['comment'] ?? $entity_row['completename'] ?? '-'));
 }
@@ -596,6 +612,15 @@ $payload = [
    'phone'                 => $phone !== '' ? $phone : '-',
    'serialnumber'          => $serialnumber,
 ];
+
+if ($materiels !== null) {
+   $prefix = $doc_type['form'] === 'FormPreparation' ? 'prep' : 'rp';
+   $payload[$prefix . '_materiels'] = array_map(
+      static fn(array $row): array => array_intersect_key($row, array_flip(['serial', 'marque', 'modele', 'type'])),
+      $materiels
+   );
+   $payload['rp_materiels_api'] = '1';
+}
 
 $show_total_time = rp_generate_bool($input['show_total_time'] ?? ($rp_is_workshop ? '0' : '1'));
 if ($show_total_time) {

@@ -587,6 +587,24 @@ class PluginRpScanSearch
          }
       }
 
+      // e bis) Numéros de série des rapports (atelier, intervention) : un ticket peut en porter plusieurs
+      if ($DB->tableExists('glpi_plugin_rp_materiels')) {
+         $rows = $DB->request([
+            'SELECT' => ['tickets_id'],
+            'FROM'   => 'glpi_plugin_rp_materiels',
+            'WHERE'  => [
+               new \Glpi\DBAL\QueryExpression(
+                  self::matchSql(['glpi_plugin_rp_materiels.serial'], $needles, $regex)
+               ),
+            ],
+            'ORDER'  => ['id DESC'],
+            'LIMIT'  => self::SCAN,
+         ]);
+         foreach ($rows as $row) {
+            $note((int)$row['tickets_id'], __('n° de série', 'rp'));
+         }
+      }
+
       /*
        * f) Bons de livraison (table du plugin Gestion, si elle existe)
        *

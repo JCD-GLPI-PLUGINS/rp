@@ -158,15 +158,37 @@ if (empty($GLOBALS['PLUGIN_RP_PDF_EMBEDDED']) && !$rp_esign_preview && class_exi
  * Ils reprennent alors les valeurs déjà enregistrées pour ce ticket, ou s'en
  * passent : le formulaire, lui, reste strict.
  */
+/*
+ * Envoi différé : signature prise hors ligne puis envoyée plus tard, ou demande signée à distance. Il n'est jamais
+ * refusé pour sa liste de matériels, la signature du client serait perdue.
+ */
+$rp_envoi_differe = !empty($_POST['sign_replayed']) || isset($GLOBALS['PLUGIN_ESIGN_CONTEXT']);
+
+if ((string)($_POST['Form'] ?? '') === 'FormRapport' && !$rp_envoi_differe
+    && count(PluginRpMateriel::fromPost($_POST, 'rp') ?? []) > PluginRpMateriel::MAX_ROWS) {
+   Session::addMessageAfterRedirect(
+      sprintf(__('Trop de matériels : %d au plus par ticket.', 'rp'), PluginRpMateriel::MAX_ROWS),
+      false,
+      ERROR
+   );
+   Html::back();
+}
+
 if ((string)($_POST['Form'] ?? '') === 'FormPreparation' && !empty($_POST['prep_livraison_choisie'])) {
    // Le numéro de série est la seule donnée qui identifie le matériel de façon
    // certaine : sans lui, le rapport ne se rattache à rien.
-   if (trim((string)($_POST['prep_serial'] ?? '')) === '') {
-      Session::addMessageAfterRedirect(
-         __("Le numéro de série est obligatoire.", 'rp'),
-         false,
-         ERROR
-      );
+   $prep_lignes = PluginRpMateriel::fromPost($_POST, 'prep') ?? [];
+   $prep_sans_numero = array_filter($prep_lignes, static fn(array $ligne): bool => $ligne['serial'] === '');
+   $prep_erreur = '';
+   if ($prep_lignes === []) {
+      $prep_erreur = __("Le numéro de série est obligatoire.", 'rp');
+   } elseif ($prep_sans_numero !== []) {
+      $prep_erreur = __("Il manque un numéro de série : une ligne n'a que la marque ou le modèle. La compléter ou la retirer.", 'rp');
+   } elseif (count($prep_lignes) > PluginRpMateriel::MAX_ROWS) {
+      $prep_erreur = sprintf(__('Trop de matériels : %d au plus par ticket.', 'rp'), PluginRpMateriel::MAX_ROWS);
+   }
+   if ($prep_erreur !== '') {
+      Session::addMessageAfterRedirect($prep_erreur, false, ERROR);
       Html::back();
    }
 
@@ -458,6 +480,25 @@ if (!function_exists('rp_pdf_append_images')) {
         }
     }
 
+    /*
+     * --- Matériels du rapport, une ligne par PC ---
+     *
+     * `$rp_materiels_postes` vaut null quand l'envoi n'en parle pas (API, régénération, RP Auto). Le rapport d'atelier
+     * reprend alors la liste enregistrée, le rapport d'intervention n'imprime rien : comme avant, et rien ne s'efface.
+     *
+     * Même chose pour « Rapports à générer », en masse : la fenêtre n'a été lue par personne, ses numéros ne valent
+     * pas une confirmation. Le PDF en imprime un, la liste du ticket ne change pas.
+     */
+    $rp_materiels        = [];
+    $rp_materiels_postes = null;
+    if (!empty($_POST['rp_materiels_auto'])) {
+        $rp_materiels = $FORM == 'FormPreparation' || $FORM == 'FormRapport' ? PluginRpMateriel::unread($Ticket_id) : [];
+    } elseif ($FORM == 'FormPreparation' || $FORM == 'FormRapport') {
+        $rp_materiels_postes = PluginRpMateriel::fromPost($_POST, $FORM == 'FormPreparation' ? 'prep' : 'rp');
+        $rp_materiels = $rp_materiels_postes
+            ?? ($FORM == 'FormPreparation' ? PluginRpMateriel::getForTicket($Ticket_id) : []);
+    }
+
     // --- Rapport de préparation : champs dédiés (type 3) ---
     $PREP = [];
     if ($FORM == 'FormPreparation') {
@@ -475,6 +516,9 @@ if (!function_exists('rp_pdf_append_images')) {
                 ? trim((string)$_POST[$post_key])
                 : trim((string)($prep_existant[$column] ?? ''));
         }
+        // Le premier matériel reste dans les colonnes d'avant.
+        $PREP['serial'] = (string)($rp_materiels[0]['serial'] ?? '');
+        $PREP['marque'] = (string)($rp_materiels[0]['marque'] ?? '');
         // le problème initial est la description du ticket (carte commune) :
         // on la conserve pour la page mobile et les régénérations
         $PREP['probleme'] = array_key_exists('DESCRIPTION_TICKET', $_POST)
@@ -836,6 +880,84 @@ class PluginRpCriPDF extends FPDF {
         }
     }
 
+    /**
+     * Tableau des matériels : une ligne par PC, jamais coupée entre deux pages, en-tête répété sur chaque page.
+     */
+    function materielTable(array $rows) {
+        $widths = [10, 65, 50, 65];
+        $line   = 5;
+        $texts  = static fn(array $cells): array => array_map(
+            static fn($cell): string => mb_convert_encoding((string)$cell, 'ISO-8859-1', 'UTF-8'),
+            $cells
+        );
+        $draw = function (array $cells, bool $head = false) use ($widths, $line): float {
+            $this->SetFont('Arial', $head ? 'B' : '', 10);
+            // Les morceaux sont préparés avant de tracer : la hauteur de la ligne est celle de sa case la plus haute.
+            $wrapped = [];
+            foreach ($cells as $i => $cell) {
+                $wrapped[$i] = $this->wrapCell($widths[$i] - 2, $cell);
+            }
+            $height = $line * max(array_map('count', $wrapped));
+            if ($this->GetY() + $height > $this->GetPageHeight() - $this->bMargin) {
+                return -$height;
+            }
+            $x = 10;
+            $y = $this->GetY();
+            foreach ($wrapped as $i => $lines) {
+                $this->Rect($x, $y, $widths[$i], $height);
+                foreach ($lines as $n => $text) {
+                    $this->SetXY($x + 1, $y + $n * $line);
+                    $this->Cell($widths[$i] - 2, $line, $text, 0, 0, $i === 0 ? 'C' : 'L');
+                }
+                $x += $widths[$i];
+            }
+            $this->SetXY(10, $y + $height);
+            return $height;
+        };
+        $head = $texts(['N°', 'Numéro de série', 'Marque', 'Modèle']);
+        // Un en-tête seul en bas de page ne sert à rien : il lui faut la place d'au moins une ligne.
+        if ($this->GetY() + 3 * $line > $this->GetPageHeight() - $this->bMargin) {
+            $this->AddPage();
+        }
+        $draw($head, true);
+        foreach (array_values($rows) as $i => $row) {
+            $cells = $texts([$i + 1, $row['serial'] !== '' ? $row['serial'] : '-', $row['marque'], $row['modele']]);
+            if ($draw($cells) < 0) {
+                $this->AddPage();
+                $draw($head, true);
+                $draw($cells);
+            }
+        }
+        $this->SetFont('Arial', '', 10);
+    }
+
+    /**
+     * Découpe un texte (ISO-8859-1) pour tenir dans une largeur : aux espaces, sinon au caractère.
+     */
+    private function wrapCell($width, $text) {
+        $lines = [''];
+        foreach (explode(' ', trim((string)$text)) as $word) {
+            $last = count($lines) - 1;
+            $try  = $lines[$last] === '' ? $word : $lines[$last] . ' ' . $word;
+            if ($this->GetStringWidth($try) <= $width) {
+                $lines[$last] = $try;
+                continue;
+            }
+            if ($lines[$last] !== '') {
+                $lines[] = '';
+            }
+            foreach (str_split($word) as $char) {
+                $last = count($lines) - 1;
+                if ($lines[$last] !== '' && $this->GetStringWidth($lines[$last] . $char) > $width) {
+                    $lines[] = '';
+                    $last++;
+                }
+                $lines[$last] .= $char;
+            }
+        }
+        return $lines;
+    }
+
     function hexToRgb($hexColor) {
         static $cache = [];
 
@@ -1130,33 +1252,20 @@ $rp_section_header = function ($label) use ($pdf) {
      * document. La hotline en est exclue — une assistance à distance ne porte
      * sur aucun matériel identifié.
      *
-     * Les champs diffèrent selon le formulaire : le rapport d'atelier enregistre
-     * les siens en base (`$PREP`), le rapport d'intervention les transmet
-     * directement.
+     * Un seul matériel : le numéro et la marque, l'un sous l'autre. Plusieurs : un
+     * tableau, dont l'en-tête se répète en haut de chaque page.
      */
-    $rp_materiel = null;
-    if ($FORM == 'FormPreparation') {
-        $rp_materiel = [
-            'serial' => (string)($PREP['serial'] ?? ''),
-            'marque' => (string)($PREP['marque'] ?? ''),
-        ];
-    } elseif ($FORM == 'FormRapport') {
-        $rp_materiel = [
-            'serial' => trim((string)($_POST['rp_serial'] ?? '')),
-            'marque' => trim((string)($_POST['rp_marque'] ?? '')),
-        ];
-        // Rien de renseigné : on n'imprime pas une rubrique vide.
-        if ($rp_materiel['serial'] === '' && $rp_materiel['marque'] === '') {
-            $rp_materiel = null;
-        }
-    }
-
-    if ($rp_materiel !== null) {
+    if (count($rp_materiels) > 1) {
+        $rp_section_header('Matériel');
+        $pdf->materielTable($rp_materiels);
+        $pdf->Ln(2);
+    } elseif ($rp_materiels !== [] || $FORM == 'FormPreparation') {
         // Le numéro de série identifie le matériel à lui seul, la marque complète.
+        $rp_materiel = $rp_materiels[0] ?? PluginRpMateriel::row();
         $rp_section_header('Matériel');
         $prep_materiel_rows = [
             ['Numéro de série', $rp_materiel['serial']],
-            ['Marque',          $rp_materiel['marque']],
+            ['Marque',          PluginRpMateriel::brandLabel($rp_materiel)],
         ];
         foreach ($prep_materiel_rows as [$prep_label, $prep_value]) {
             $pdf->SetFont('Arial', 'B', 10);
@@ -2226,6 +2335,20 @@ $glpi_plugin_rp_cridetails = $DB->doQuery("SELECT * FROM `glpi_plugin_rp_crideta
         $PREP['id_documents']  = (int)$NewDoc;
         if (!PluginRpPreparation::saveForTicket($Ticket_id, $PREP)) {
             message("Échec de l'enregistrement des données du rapport de préparation.", WARNING);
+        }
+    }
+
+    // Liste des matériels : seulement si l'envoi en portait une. Un rapport régénéré sans ces champs n'y touche pas.
+    if ($AddDoc == 'true' && $rp_materiels_postes !== null) {
+        $rp_materiels_message = PluginRpMateriel::store(
+            $Ticket_id,
+            $_POST,
+            $FORM == 'FormPreparation' ? 'prep' : 'rp',
+            $rp_materiels_postes,
+            $rp_envoi_differe
+        );
+        if ($rp_materiels_message !== '') {
+            message($rp_materiels_message, WARNING);
         }
     }
 
