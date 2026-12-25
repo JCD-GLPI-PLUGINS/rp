@@ -76,6 +76,24 @@ de l'application doit alors avoir aussi **Documents à signer → Signer** dans 
 entité du bon). Sinon la réponse est un refus 403 `combined_sign_failed`, avec la raison dans `message` : rien n'est
 signé ni généré. En mode `auto`, ce refus ne fait pas repasser au rapport seul.
 
+### Avec le plugin Contrôle départ
+
+Un rapport d'intervention **signé** fait partir le PC. Si Contrôle départ est actif et qu'un PC du ticket n'est pas validé
+(niveau 4), `ticket_generate` et `ticket_sign` répondent :
+
+```json
+{"ok": false, "error": "controle_depart", "message": "5CG0000EX1 : en attente d'un responsable."}
+```
+
+avec le statut **403**. Rien n'est signé ni généré. L'application montre `message` à la personne, garde la saisie, et peut
+renvoyer la même demande après la validation.
+
+- Rapport d'atelier, fiche de prise en charge, rapport hotline, rapport sans signature : jamais refusés pour cela.
+- Un rapport d'atelier envoyé par l'API ne contient pas les réponses du contrôle. Il est accepté, mais il ne valide rien : le
+  contrôle se fait dans GLPI.
+- `sign_replayed` à vrai, pour une signature déjà recueillie sans réseau : elle est **toujours acceptée**. Le départ d'un PC pas
+  validé est noté « non contrôlé » et les responsables sont prévenus. À n'envoyer que dans ce cas.
+
 ## Exemple
 
 ```bash

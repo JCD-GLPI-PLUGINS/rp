@@ -69,6 +69,9 @@ Quand le matériel part en livraison, le plugin ajoute au ticket une tâche **pr
 **à faire**, attribuée au groupe choisi par l'administrateur. Elle apparaît dans le planning et la liste de travail
 de ce groupe. Il n'y en a qu'une par ticket, même si vous régénérez le rapport.
 
+Avec le plugin **Contrôle départ**, la tâche attend que tous les PC du ticket soient validés. Voir
+[Avec Contrôle départ](controle-depart.md).
+
 La tâche ne se ferme pas toute seule : la personne qui livre la passe à **Fait** une fois le matériel remis.
 
 ## 4. Chez le client : le QR code

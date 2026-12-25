@@ -36,6 +36,7 @@ nav_order: 1
 | `PluginRpPreparation` | Fenêtre et données du rapport d'atelier ; question « Que devient le matériel ? ». |
 | `PluginRpTicketActions` | Actions de signature possibles sur un ticket et **étape suivante** (source unique). |
 | `PluginRpMateriel` | Les matériels d'un ticket : lignes du formulaire, lecture de l'envoi, enregistrement. Un envoi qui ne parle pas du matériel (`fromPost()` rend `null`) ne change rien ; les champs d'avant (`prep_serial`, `rp_serial`) restent compris, car une signature hors ligne peut encore les envoyer. |
+| `PluginRpDepart` | Lien facultatif avec le plugin Contrôle départ : cartes des fenêtres, contrôle avant une signature, départ après. Voir *Contrôle départ* plus bas. |
 | `PluginRpTicketInfo` | Préremplissage : données déjà saisies, matériel associé, formulaire GLPI, texte du ticket, demandeur. `detect()` rend un seul matériel (utilisé aussi par le plugin Gestion), `detectAll()` les rend tous. |
 | `PluginRpAccess` | Droits effectifs : profil + règles individuelles ; `canProduce()` pour la porte atelier → intervention. |
 | `PluginRpConfig`, `PluginRpCharte` | Configuration (une ligne) et chartes. |
@@ -181,6 +182,31 @@ flowchart LR
 
 Le jeton (`PluginRpQrcode`) est un HMAC du numéro de ticket avec le secret `qr_secret` de la configuration ; il empêche
 l'énumération des tickets. Le lien mobile du ticket est exactement celui du QR code.
+
+## Contrôle départ
+
+`PluginRpDepart` est le seul endroit qui parle au plugin Contrôle départ, et seulement à sa classe
+`PluginControledepartPasserelle`. Plugin absent, désactivé ou trop ancien : chaque méthode rend une valeur neutre.
+
+| Moment | Appel | Effet |
+|---|---|---|
+| Fenêtre du rapport d'atelier ou d'intervention | `carte()` | Pose la carte. `signature` à faux quand la fenêtre n'en recueille pas : rien n'est alors fermé |
+| Envoi d'un rapport (`front/cripdf.form.php`) | `controlerEnvoi()` | **Avant toute écriture.** Refus : 403 en JSON (`error: controle_depart`, `message`, `csrf`) pour un `fetch`, retour au ticket avec le message sinon |
+| Rapport d'atelier | `enregistrerControle()`, puis `pourRapport()` | Contrôle enregistré avant le PDF, résultat imprimé dedans |
+| Rapport signé et rangé | `enregistrerSortie()` | Les PC sont notés partis. Ne lève jamais d'erreur |
+| « Il part en livraison » | `demanderLivraison()`, crochet `controledepart_ticket` | Tâche créée tout de suite, ou à la dernière validation. `annulerLivraison()` quand le client repart finalement avec |
+
+Un rapport vaut remise (`vautRemise()`) quand c'est un rapport d'intervention et que le client y a vraiment signé. L'image d'une
+zone laissée vide compte comme une absence de signature.
+
+**Jamais refusés**, parce que la signature existe déjà : `sign_replayed`, le rejeu d'une signature à distance
+(`PLUGIN_ESIGN_CONTEXT`), une signature prise à l'instant sur la tablette. Le départ est alors enregistré comme « non contrôlé ».
+
+**Rapport et bon ensemble** : un seul contrôle avant les deux, et c'est Gestion qui enregistre le départ
+(`PLUGIN_CONTROLEDEPART_PORTE_PAR_GESTION`).
+
+`rp_outbox.js` reconnaît ce refus à son code, renouvelle le jeton de la page et affiche la phrase dans la carte. Les autres 403
+sont traités comme avant.
 
 ## La file hors ligne
 

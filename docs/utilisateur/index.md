@@ -85,6 +85,7 @@ demandez-le à votre administrateur.
 3. [Le rapport d'intervention](intervention.md) : la page la plus importante
 4. [Le rapport hotline](hotline.md)
 5. [Le rapport d'atelier et la livraison](atelier.md)
+   Avec le plugin Contrôle départ : [ce qui change](controle-depart.md)
 6. [Sur le téléphone](telephone.md) : page mobile, lien mobile, boutons flottants, sans réseau
 7. [Faire signer à distance](signature-a-distance.md) : le client signe depuis un lien reçu par e-mail
 8. [Rapports à générer](a-generer.md) : les tickets terminés sans rapport, à générer ou faire signer en masse
