@@ -30,7 +30,7 @@ GLPI (profils, entités, groupes, notifications, documents).
 |---|---|
 | **Gestion** | Bons de livraison signés avec le rapport (un seul PDF), tablettes de signature déportée, étapes « BL » du bandeau et de la page mobile |
 | **RT** | Temps de trajet imprimé sur les rapports |
-| **Contrôle départ** | Vérification des PC dans le rapport d'atelier, signature ouverte seulement quand le PC est validé. Voir [ce qui change](../utilisateur/controle-depart.md) |
+| **Contrôle départ** | Vérification des PC dans le rapport d'atelier, signature ouverte seulement quand le PC est validé. Les rapports contrôlés se choisissent dans **Configuration → Générale**, onglet **Contrôle départ**, rubrique **Matériel**. Voir [ce qui change](../utilisateur/controle-depart.md) |
 
 Aucun n'est obligatoire : sans eux, RP fonctionne seul et les écrans correspondants n'apparaissent pas.
 

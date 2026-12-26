@@ -79,7 +79,7 @@ signé ni généré. En mode `auto`, ce refus ne fait pas repasser au rapport se
 ### Avec le plugin Contrôle départ
 
 Un rapport d'intervention **signé** fait partir le PC. Si Contrôle départ est actif et qu'un PC du ticket n'est pas validé
-(niveau 4), `ticket_generate` et `ticket_sign` répondent :
+(niveau 4), et si ses réglages font contrôler ce rapport pour ce compte, `ticket_generate` et `ticket_sign` répondent :
 
 ```json
 {"ok": false, "error": "controle_depart", "message": "5CG0000EX1 : en attente d'un responsable."}
@@ -88,6 +88,8 @@ Un rapport d'intervention **signé** fait partir le PC. Si Contrôle départ est
 avec le statut **403**. Rien n'est signé ni généré. L'application montre `message` à la personne, garde la saisie, et peut
 renvoyer la même demande après la validation.
 
+- Bon de livraison signé avec `ticket_sign` : toujours contrôlé, même quand les réglages ne font pas contrôler le rapport
+  d'intervention.
 - Rapport d'atelier, fiche de prise en charge, rapport hotline, rapport sans signature : jamais refusés pour cela.
 - Un rapport d'atelier envoyé par l'API ne contient pas les réponses du contrôle. Il est accepté, mais il ne valide rien : le
   contrôle se fait dans GLPI.

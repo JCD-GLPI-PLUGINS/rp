@@ -464,12 +464,18 @@ class PluginRpTicketActions {
       }
 
       // Contrôle départ : un PC pas encore validé. Les signatures restent proposées, leur fenêtre dit ce qu'il manque.
+      // Rapport d'intervention sans contrôle, dans ses réglages : seuls les bons attendent.
       $depart  = PluginRpDepart::etat($ticket_id);
-      $blocked = $depart !== null && !$depart['autorise'];
+      $report  = $depart['rapports']['intervention'] ?? true;
+      $waiting = $report ? ['combined', 'bl', 'rapport'] : ['combined', 'bl'];
+      $blocked = $depart !== null && !$depart['autorise'] && ($report || array_intersect(array_column($actions, 'key'), $waiting) !== []);
       if ($blocked) {
          foreach ($actions as $i => $action) {
-            if (in_array($action['key'], ['combined', 'bl', 'rapport'], true)) {
+            if (in_array($action['key'], $waiting, true)) {
                $actions[$i] = ['hint' => __('PC pas encore validé', 'rp'), 'primary' => false, 'bloque' => true] + $action;
+            } elseif ($action['key'] === 'rapport') {
+               // Les bons attendent, pas lui : c'est lui qui est mis en avant.
+               $actions[$i]['primary'] = true;
             }
          }
          $notice = trim($notice . ' ' . $depart['message']);
@@ -533,7 +539,7 @@ class PluginRpTicketActions {
          }
       }
       // Contrôle à faire ou à refaire : c'est le rapport d'atelier. PC en attente de validation : rien à proposer ici.
-      if ($depart !== null && $depart['a_faire']) {
+      if ($depart !== null && $depart['a_faire'] && ($depart['rapports']['atelier'] ?? true)) {
          $chain[] = 'preparation';
       }
       if (!$concluded && !$blocked) {
@@ -554,6 +560,10 @@ class PluginRpTicketActions {
          // c'est le rapport d'intervention seul qui conclut. La hotline vient en
          // dernier, pour qui n'a ni l'atelier ni l'intervention.
          $chain[] = 'combined';
+         $chain[] = 'rapport';
+         $chain[] = 'hotline';
+      } elseif (!$concluded && !$report) {
+         // Seuls les bons attendent la validation du PC : le rapport, lui, peut se signer.
          $chain[] = 'rapport';
          $chain[] = 'hotline';
       }

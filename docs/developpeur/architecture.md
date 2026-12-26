@@ -203,6 +203,10 @@ zone laissée vide compte comme une absence de signature.
 **Jamais refusés**, parce que la signature existe déjà : `sign_replayed`, le rejeu d'une signature à distance
 (`PLUGIN_ESIGN_CONTEXT`), une signature prise à l'instant sur la tablette. Le départ est alors enregistré comme « non contrôlé ».
 
+**Demande de signature** : `marquer()` note, à sa création, si elle vient d'un compte de l'atelier (`cd_par_atelier`, toujours écrit par
+le serveur). La page du client et la relance (`demandeBloquee()`) s'en servent, jamais du compte connecté à ce moment-là. `etat()` rend
+aussi `rapports` : rapport d'intervention sans contrôle, l'étape proposée et la page mobile ne font attendre que les bons.
+
 **Rapport et bon ensemble** : un seul contrôle avant les deux, et c'est Gestion qui enregistre le départ
 (`PLUGIN_CONTROLEDEPART_PORTE_PAR_GESTION`).
 

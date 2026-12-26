@@ -29,6 +29,8 @@ plugin, rien ne change.
 - **Rapport d'intervention** : la signature s'ouvre toute seule dès que le PC est validé, sans perdre la saisie.
 - **Il part en livraison** : la tâche de livraison se crée quand tous les PC du ticket sont validés.
 - **Page mobile** et **signature à distance** : elles disent quand le PC attend encore.
+- **Rapports contrôlés**, dans les réglages de Contrôle départ : l'atelier, l'intervention, ou les deux. Sans l'intervention, la
+  hotline signe ses rapports sans carte ni attente. L'atelier et les bons de livraison restent contrôlés.
 - **Sans réseau** : une signature déjà prise est toujours gardée. Les responsables sont prévenus si le PC n'était pas validé.
 - **API** : `ticket_generate` et `ticket_sign` répondent 403 `controle_depart` avec une phrase à montrer.
 - Signature à distance : une relance à la main est refusée, avec sa raison, tant que le document n'est pas prêt.
