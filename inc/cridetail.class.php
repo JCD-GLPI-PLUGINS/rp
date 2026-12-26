@@ -1408,7 +1408,7 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
       if(PluginRpAccess::canUse('fiche', CREATE) || PluginRpAccess::canUse('fiche', READ)){
          // Bordure BLEUE (#007bff)
          echo "<div class='card shadow-sm mb-4' style='border-left: 4px solid #007bff;'>";
-            echo "<div class='card-header d-flex align-items-center justify-content-between' style='background-color: #f8f9fa; border-bottom: 1px solid #e9ecef;'>";
+            echo "<div class='card-header rp-card-head d-flex align-items-center justify-content-between'>";
 
                // ===== Titre avec trait bleu, chevron accolé =====
                echo "<div class='d-flex align-items-center gap-2'>";
@@ -1576,7 +1576,7 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          if(PluginRpAccess::canUse('rapport_hotline', CREATE) || PluginRpAccess::canUse('rapport_hotline', READ)){
             // Bordure JAUNE (#ffc107) — déjà présente
             echo "<div class='card shadow-sm mb-4' style='border-left: 4px solid #ffc107;'>";
-               echo "<div class='card-header d-flex align-items-center justify-content-between' style='background-color: #f8f9fa; border-bottom: 1px solid #e9ecef;'>";
+               echo "<div class='card-header rp-card-head d-flex align-items-center justify-content-between'>";
 
                   // ===== Titre avec trait jaune, chevron accolé =====
                   echo "<div class='d-flex align-items-center gap-2'>";
@@ -1640,7 +1640,7 @@ class PluginRpCriDetail extends CommonDBTM implements \Glpi\Search\DefaultSearch
          if(PluginRpAccess::canUse('preparation', CREATE) || PluginRpAccess::canUse('preparation', READ)){
             // Bordure VIOLETTE (#6f42c1)
             echo "<div class='card shadow-sm mb-4' style='border-left: 4px solid #6f42c1;'>";
-               echo "<div class='card-header d-flex align-items-center justify-content-between' style='background-color: #f8f9fa; border-bottom: 1px solid #e9ecef;'>";
+               echo "<div class='card-header rp-card-head d-flex align-items-center justify-content-between'>";
 
                   // ===== Titre avec trait violet, chevron accolé =====
                   echo "<div class='d-flex align-items-center gap-2'>";
