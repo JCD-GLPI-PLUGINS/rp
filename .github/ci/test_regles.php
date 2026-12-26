@@ -16,7 +16,7 @@
  *    est utilisable (pluginRpGestionUsable()), pas dès que Gestion est actif ;
  *  - Scanner / Rechercher (3.3.8) : un bon trouvé par son numéro n'est montré que s'il est accessible (règle de
  *    Gestion : son ticket lisible, sinon son entité) ;
- *  - rapports hotline à générer (3.3.12) : crédit et catégories réglables, repris à la mise à jour, vides à l'installation ;
+ *  - rapports hotline à générer (3.4.0) : crédit et catégories réglables, repris à la mise à jour, vides à l'installation ;
  *  - aucune fonction déclarée dans une fonction sans garde function_exists() (« Cannot redeclare »).
  *
  * Usage : php test_regles.php <dossier GLPI>
@@ -329,7 +329,7 @@ $check('fonctions : isCurrentUserAuthorized() n\'est plus déclarée', $redeclar
 $check('fonctions : toute fonction déclarée dans une fonction est gardée par function_exists()', $unguarded === [],
     implode(', ', $unguarded));
 
-// --- Contrôle départ (3.3.12) -------------------------------------------------------------------------------------
+// --- Contrôle départ (3.4.0) -------------------------------------------------------------------------------------
 // Un PC pas validé ne part pas : le rapport demande avant de produire quoi que ce soit. Et rien ne dépend des tables de
 // l'autre plugin, qui reste facultatif.
 $cri = $codeOf((string) file_get_contents("$plugin/front/cripdf.form.php"));
@@ -347,8 +347,8 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($plugin, F
 $check('Contrôle départ : seule PluginRpDepart l\'appelle, et jamais ses tables', $direct === []
     && !str_contains($codeOf((string) file_get_contents("$plugin/inc/depart.class.php")), 'glpi_plugin_controledepart'), implode(', ', $direct));
 
-// --- Rapports hotline : critères réglables (3.3.12) -----------------------------------------------------------------
-require_once "$plugin/install/update_3311_3312.php";
+// --- Rapports hotline : critères réglables (3.4.0) -----------------------------------------------------------------
+require_once "$plugin/install/update_3310_340.php";
 $reglages = static fn(): array => $DB->request(['SELECT' => ['hotline_credit', 'hotline_entite'], 'FROM' => 'glpi_plugin_rp_configs', 'WHERE' => ['id' => 1]])->current() ?? [];
 $sansColonnes = static function () use ($DB): void {
     $DB->doQuery('ALTER TABLE `glpi_plugin_rp_configs` DROP `hotline_credit`, DROP `hotline_entite`');
@@ -357,19 +357,19 @@ $avant = $reglages();
 $DB->insert('glpi_entities', ['name' => 'Essai EASI Support', 'completename' => 'Entité racine > Essai EASI Support', 'entities_id' => 0, 'level' => 2]);
 $entite = (int) $DB->insertId();
 $sansColonnes();
-update_3311_3312();
+update_3310_340();
 $check('rapports hotline : une mise à jour garde le critère du crédit', ($reglages()['hotline_credit'] ?? null) === 'à Mettre en facturation');
 $check('rapports hotline : une entité sans catégorie n\'est pas reprise', (int) ($reglages()['hotline_entite'] ?? 0) === -1);
 $DB->insert('glpi_itilcategories', ['name' => 'Essai', 'completename' => 'Essai', 'entities_id' => $entite]);
 $categorie = (int) $DB->insertId();
 $sansColonnes();
-update_3311_3312();
+update_3310_340();
 $check('rapports hotline : une mise à jour garde les catégories d\'avant', (int) ($reglages()['hotline_entite'] ?? 0) === $entite, json_encode($reglages()));
 $DB->update('glpi_plugin_rp_configs', ['hotline_credit' => '', 'hotline_entite' => -1], ['id' => 1]);
-update_3311_3312();
+update_3310_340();
 $check('rapports hotline : rejouée, la mise à jour ne revient pas sur un réglage', $reglages() == ['hotline_credit' => '', 'hotline_entite' => -1]);
 $sansColonnes();
-update_3311_3312(true);
+update_3310_340(true);
 $check('rapports hotline : installation neuve sans critère', $reglages() == ['hotline_credit' => '', 'hotline_entite' => -1]);
 $criteres = static function (string $credit, int $entity): array {
     PluginRpConfig::getInstance()->fields = ['hotline_credit' => $credit, 'hotline_entite' => $entity] + PluginRpConfig::getInstance()->fields;
@@ -384,7 +384,7 @@ $DB->update('glpi_plugin_rp_configs', $avant, ['id' => 1]);
 $propre = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($plugin, FilesystemIterator::SKIP_DOTS)) as $file) {
     $path = str_replace('\\', '/', $file->getPathname());
-    if (preg_match('/\.(php|twig|js)$/', $path) && !preg_match('#/(vendor|\.git|\.github|docs|lib)/#', $path) && !str_ends_with($path, '/install/update_3311_3312.php')
+    if (preg_match('/\.(php|twig|js)$/', $path) && !preg_match('#/(vendor|\.git|\.github|docs|lib)/#', $path) && !str_ends_with($path, '/install/update_3310_340.php')
         && preg_match('/easi ?support|mettre en facturation/i', (string) file_get_contents($path))) {
         $propre[] = basename($path);
     }

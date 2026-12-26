@@ -145,7 +145,7 @@ Visible avec le plugin *Crédit*. Ces deux réglages ne changent que les critèr
 | **Crédit à facturer** | La liste s'ouvre sur les tickets dont le nom du crédit contient ce texte. Vide : tous les crédits. |
 | **Catégories de l'entité** | La liste s'ouvre sur les catégories créées dans cette entité. *Toutes les catégories* : pas de critère. |
 
-Installation neuve : rien n'est choisi. Mise à jour depuis la 3.3.11 ou avant : les critères d'avant sont repris.
+Installation neuve : rien n'est choisi. Mise à jour depuis la 3.3.10 ou avant : les critères d'avant sont repris.
 
 ## Mail, titres, livraison, logo
 

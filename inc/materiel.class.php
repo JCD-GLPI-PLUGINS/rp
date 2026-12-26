@@ -373,7 +373,7 @@ class PluginRpMateriel {
     * Un rapport d'atelier envoyé par l'écran REMPLACE la liste : le technicien vient de la confirmer. Dans les cas
     * suivants, elle est seulement COMPLÉTÉE, et rien n'en est retiré :
     *  - envoi différé (signature prise hors ligne, ou à distance) : la liste a pu changer depuis ;
-    *  - formulaire d'avant la 3.3.11, qui ne connaît qu'un numéro, sur un ticket qui en a déjà plusieurs ;
+    *  - formulaire d'avant la 3.4.0, qui ne connaît qu'un numéro, sur un ticket qui en a déjà plusieurs ;
     *  - rapport d'intervention après un rapport d'atelier : il ne porte parfois que sur deux des trois PC.
     *
     * @param array $post   envoi reçu, qui dit lequel de ces cas s'applique
@@ -637,7 +637,7 @@ class PluginRpMateriel {
     * Texte « Marque » d'une ligne du PDF : la marque, suivie du modèle quand il est connu.
     */
    static function brandLabel(array $row): string {
-      // Les fiches d'avant la 3.3.11 rangeaient « Dell Latitude 5440 » dans la marque.
+      // Les fiches d'avant la 3.4.0 rangeaient « Dell Latitude 5440 » dans la marque.
       if ($row['modele'] !== '' && mb_stripos($row['marque'], $row['modele']) !== false) {
          return $row['marque'];
       }

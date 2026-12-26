@@ -1,31 +1,8 @@
 # Journal des changements
 
-## 3.3.12 — 2026-12-25
+## 3.4.0 — 2026-12-26
 
-RP se relie au nouveau plugin **Contrôle départ** : un PC ne part pas avec le client tant qu'il n'est pas validé. Sans ce
-plugin, rien ne change.
-
-- **Rapport d'atelier** : la liste à vérifier s'affiche pour chaque PC. Le PDF imprime le résultat.
-- **Rapport d'intervention** : la signature s'ouvre toute seule dès que le PC est validé, sans perdre la saisie.
-- **Il part en livraison** : la tâche de livraison se crée quand tous les PC du ticket sont validés.
-- **Page mobile** et **signature à distance** : elles disent quand le PC attend encore.
-- **Sans réseau** : une signature déjà prise est toujours gardée. Les responsables sont prévenus si le PC n'était pas validé.
-- **API** : `ticket_generate` et `ticket_sign` répondent 403 `controle_depart` avec une phrase à montrer.
-- Signature à distance : une relance à la main est refusée, avec sa raison, tant que le document n'est pas prêt.
-- `ticket_sign` en mode `auto` : quand le rapport seul est refusé par Contrôle départ, c'est cette raison qui est rendue.
-- **Rapports hotline à générer** : le crédit et les catégories proposés à l'ouverture se règlent dans la configuration. Vos
-  critères actuels sont repris.
-- Correction, avec ou sans Contrôle départ : à la signature, un texte tapé juste avant dans un éditeur (commentaire interne,
-  descriptions) pouvait ne pas être enregistré.
-- Correction, avec ou sans Contrôle départ : une signature envoyée après l'expiration de la session GLPI était perdue sans
-  message. La fenêtre demande maintenant de se reconnecter, et garde la saisie et le tracé.
-- Correction : une photo marquée **Privé** dans le ticket n'est plus imprimée dans le rapport.
-- Correction : corriger le texte d'une tâche depuis le rapport ne rouvre plus un ticket résolu.
-- Correction, avec ou sans Contrôle départ : avec un **thème sombre** de GLPI, les fenêtres de rapport sont lisibles.
-
-**Mise à jour** : quatre colonnes s'ajoutent. Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
-
-## 3.3.11 — 2026-12-25
+### Plusieurs numéros de série par ticket
 
 Un ticket peut porter **plusieurs numéros de série**, un par PC, chacun avec sa marque et son modèle.
 
@@ -43,7 +20,33 @@ Un ticket peut porter **plusieurs numéros de série**, un par PC, chacun avec s
 - **API `ticket_generate`** : nouveau champ `materiels` (facultatif).
 - Le bouton **Scanner / Rechercher** trouve un ticket par n'importe lequel de ses numéros.
 
-**Mise à jour** : une table s'ajoute, et les numéros déjà saisis y sont repris. Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
+### Contrôle avant départ
+
+RP se relie au nouveau plugin **Contrôle départ** : un PC ne part pas avec le client tant qu'il n'est pas validé. Sans ce
+plugin, rien ne change.
+
+- **Rapport d'atelier** : la liste à vérifier s'affiche pour chaque PC. Le PDF imprime le résultat.
+- **Rapport d'intervention** : la signature s'ouvre toute seule dès que le PC est validé, sans perdre la saisie.
+- **Il part en livraison** : la tâche de livraison se crée quand tous les PC du ticket sont validés.
+- **Page mobile** et **signature à distance** : elles disent quand le PC attend encore.
+- **Sans réseau** : une signature déjà prise est toujours gardée. Les responsables sont prévenus si le PC n'était pas validé.
+- **API** : `ticket_generate` et `ticket_sign` répondent 403 `controle_depart` avec une phrase à montrer.
+- Signature à distance : une relance à la main est refusée, avec sa raison, tant que le document n'est pas prêt.
+- `ticket_sign` en mode `auto` : quand le rapport seul est refusé par Contrôle départ, c'est cette raison qui est rendue.
+
+### Réglages et corrections
+
+- **Rapports hotline à générer** : le crédit et les catégories proposés à l'ouverture se règlent dans la configuration. Vos
+  critères actuels sont repris.
+- Correction, avec ou sans Contrôle départ : à la signature, un texte tapé juste avant dans un éditeur (commentaire interne,
+  descriptions) pouvait ne pas être enregistré.
+- Correction, avec ou sans Contrôle départ : une signature envoyée après l'expiration de la session GLPI était perdue sans
+  message. La fenêtre demande maintenant de se reconnecter, et garde la saisie et le tracé.
+- Correction : une photo marquée **Privé** dans le ticket n'est plus imprimée dans le rapport.
+- Correction : corriger le texte d'une tâche depuis le rapport ne rouvre plus un ticket résolu.
+- Correction, avec ou sans Contrôle départ : avec un **thème sombre** de GLPI, les fenêtres de rapport sont lisibles.
+
+**Mise à jour** : une table et quatre colonnes s'ajoutent, et les numéros déjà saisis sont repris. Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
 
 ## 3.3.10 — 2026-12-23
 
@@ -336,7 +339,7 @@ Copier les fichiers suffit : aucune modification de base.
   gabarit choisi. Il n'est créé que s'il n'existe pas, et le choix est conservé. Les doublons déjà créés restent :
   à supprimer dans *Configuration → Notifications → Gabarits de notification* s'ils ne servent à rien.
 
-## 3.4.0 — 2026-10-12
+## 3.4.0, ancienne numérotation de GLPI 12 — 2026-10-12
 
 Première version pour GLPI 12 (12.0.x). La série 3.3.x reste celle de GLPI 11.
 
