@@ -1587,12 +1587,10 @@ class PluginRpProof extends CommonDBTM {
             . "g(true);"
             . "b.innerHTML='<span class=\\'spinner-border spinner-border-sm me-1\\' role=\\'status\\'></span>Envoi en cours…';"
             . "fetch(f.getAttribute('action'),{method:'POST',body:d,credentials:'same-origin',headers:{'X-Requested-With':'fetch'}})"
-            // Refus de Contrôle départ : sa phrase, et un nouveau jeton pour l'essai suivant. Autre échec : comme avant.
+            // Refus de Contrôle départ : sa phrase. Autre échec : comme avant.
             . ".then(function(r){if(r.ok){window.location.reload();return;}return r.json().catch(function(){return{};}).then(function(j){"
             . "var e=new Error(r.status);e.cd=j&&j.error==='controle_depart'?j:null;throw e;});})"
             . ".catch(function(e){g(false);b.innerHTML=h;b.removeAttribute('data-busy');"
-            . "if(e&&e.cd&&e.cd.csrf){var t=document.querySelector('meta[property=\"glpi:csrf_token\"]');if(t){t.setAttribute('content',e.cd.csrf);}"
-            . "f.querySelectorAll('[name=_glpi_csrf_token]').forEach(function(i){i.value=e.cd.csrf;});}"
             . "if(e&&e.cd&&window.ControleDepart&&ControleDepart.refus(f,e.cd.message)){return;}"
             . "alert(e&&e.cd?e.cd.message:" . json_encode($fail) . ");});"
             . "return false;";

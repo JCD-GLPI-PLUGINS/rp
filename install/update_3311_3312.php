@@ -19,7 +19,7 @@ function update_3311_3312(bool $neuf = false): void
       if (!$DB->fieldExists('glpi_plugin_rp_configs', 'hotline_credit', false)) {
          $DB->doQuery("ALTER TABLE `glpi_plugin_rp_configs` ADD `hotline_credit` VARCHAR(255) NOT NULL DEFAULT ''");
          if (!$neuf) {
-            $DB->update('glpi_plugin_rp_configs', ['hotline_credit' => 'à Mettre en facturation'], [1]);
+            $DB->update('glpi_plugin_rp_configs', ['hotline_credit' => 'à Mettre en facturation'], ['id' => ['>', 0]]);
          }
       }
       if (!$DB->fieldExists('glpi_plugin_rp_configs', 'hotline_entite', false)) {
@@ -35,7 +35,7 @@ function update_3311_3312(bool $neuf = false): void
                'ORDER'      => 'e.completename ASC',
             ]) as $row) {
                if (preg_match('/eas[iy]support/', (string)preg_replace('/[^a-z]/', '', mb_strtolower((string)$row['name'])))) {
-                  $DB->update('glpi_plugin_rp_configs', ['hotline_entite' => (int)$row['id']], [1]);
+                  $DB->update('glpi_plugin_rp_configs', ['hotline_entite' => (int)$row['id']], ['id' => ['>', 0]]);
                   break;
                }
             }

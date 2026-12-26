@@ -341,7 +341,7 @@ class PluginRpDepart {
     * Refuse un envoi. Rien n'a été enregistré.
     *
     * La file d'attente du navigateur rejoue tout ce qui n'est pas un 401 ou un 403 : le refus est donc un 403, avec le
-    * message et un nouveau jeton. Un envoi ordinaire du navigateur revient au ticket avec le message.
+    * message. Un envoi ordinaire du navigateur revient au ticket avec le message.
     */
    static function refuser(string $message): never {
       $fetch = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== ''
@@ -350,7 +350,7 @@ class PluginRpDepart {
       if ($fetch) {
          http_response_code(403);
          header('Content-Type: application/json; charset=UTF-8');
-         echo json_encode(['ok' => false, 'error' => 'controle_depart', 'message' => $message, 'csrf' => Session::getNewCSRFToken()], JSON_UNESCAPED_UNICODE);
+         echo json_encode(['ok' => false, 'error' => 'controle_depart', 'message' => $message], JSON_UNESCAPED_UNICODE);
          exit;
       }
       Session::addMessageAfterRedirect(htmlescape($message), false, ERROR);

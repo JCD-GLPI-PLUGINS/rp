@@ -560,18 +560,6 @@
       return fields;
    }
 
-   /** Le premier envoi a consommé le jeton de la page : sans un nouveau, l'essai suivant serait refusé. */
-   function renewToken(form, token) {
-      if (!token) {
-         return;
-      }
-      var meta = document.querySelector('meta[property="glpi:csrf_token"]');
-      if (meta) {
-         meta.setAttribute('content', token);
-      }
-      form.querySelectorAll('input[name="_glpi_csrf_token"]').forEach(function (input) { input.value = token; });
-   }
-
    function reenableSubmit(form) {
       var btn = form.querySelector('#sig-submitBtn') || form.querySelector('input[type=submit], button[type=submit]');
       if (!btn) {
@@ -750,7 +738,6 @@
                form.dataset.outboxHandled = '';
                reenableSubmit(form);
                if (err.refusal) {
-                  renewToken(form, err.refusal.csrf);
                   // `alert` de GLPI ferme toutes les fenêtres : la carte garde la saisie et le tracé.
                   if (!window.ControleDepart || !window.ControleDepart.refus(form, err.refusal.message)) {
                      window.alert(err.refusal.message);
