@@ -17,6 +17,7 @@ plugin, rien ne change.
   critères actuels sont repris.
 - Correction, avec ou sans Contrôle départ : à la signature, un texte tapé juste avant dans un éditeur (commentaire interne,
   descriptions) pouvait ne pas être enregistré.
+- Correction, avec ou sans Contrôle départ : avec un **thème sombre** de GLPI, les fenêtres de rapport sont lisibles.
 
 **Mise à jour** : quatre colonnes s'ajoutent. Copier le dossier de la version prévue pour votre GLPI, puis choisir « Mettre à jour » et « Activer » dans **Configuration → Plugins**. Après la mise à jour de RP, réactiver aussi RP Auto s'il apparaît désactivé.
 

@@ -201,6 +201,12 @@ html.no-scroll {
     border-bottom-color: #6c757d;
 }
 
+/* Bandeau d'une carte de l'onglet du ticket */
+.rp-card-head {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+}
+
 /* Titres des cartes */
 .form-label {
     font-weight: 600;
@@ -1280,4 +1286,64 @@ html.no-scroll {
     .rp-materiels .btn {
         height: 42px;
     }
+}
+
+/*
+ * Thème sombre de GLPI : les fenêtres prennent ses couleurs. Rien ne change dans un thème clair.
+ * La zone à signer, les images et les aperçus restent sur fond blanc.
+ */
+:root[data-glpi-theme-dark="1"] .form-card,
+:root[data-glpi-theme-dark="1"] .signature-sub-card {
+    background: var(--tblr-bg-surface);
+    border-color: var(--tblr-border-color);
+}
+
+:root[data-glpi-theme-dark="1"] .signature-card {
+    background: color-mix(in srgb, var(--tblr-body-color) 12%, var(--tblr-bg-surface));
+}
+
+:root[data-glpi-theme-dark="1"] .form-label {
+    color: var(--tblr-body-color);
+    border-bottom-color: var(--tblr-border-color);
+}
+
+:root[data-glpi-theme-dark="1"] .signature-sub-title,
+:root[data-glpi-theme-dark="1"] .form-col label,
+:root[data-glpi-theme-dark="1"] .form-label-small {
+    color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme-dark="1"] .task-meta,
+:root[data-glpi-theme-dark="1"] .password-input i,
+:root[data-glpi-theme-dark="1"] .rp-loader-text {
+    color: color-mix(in srgb, var(--tblr-body-color) 75%, transparent);
+}
+
+:root[data-glpi-theme-dark="1"] .card-description .form-label {
+    color: #6bd188;
+    border-bottom-color: #28a745;
+}
+
+:root[data-glpi-theme-dark="1"] .card-task .form-label {
+    color: #ffcf4d;
+    border-bottom-color: #ffc107;
+}
+
+:root[data-glpi-theme-dark="1"] .card-preparation .form-label {
+    color: #bfa3f0;
+    border-bottom-color: #8a63d2;
+}
+
+:root[data-glpi-theme-dark="1"] .card-followup .form-label {
+    color: #b8c0c8;
+    border-bottom-color: #6c757d;
+}
+
+:root[data-glpi-theme-dark="1"] .form-container .btn-outline-secondary {
+    color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme-dark="1"] .rp-card-head {
+    background-color: color-mix(in srgb, var(--tblr-body-color) 12%, var(--tblr-bg-surface));
+    border-bottom-color: var(--tblr-border-color);
 }
