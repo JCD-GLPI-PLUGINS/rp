@@ -194,7 +194,8 @@ l'énumération des tickets. Le lien mobile du ticket est exactement celui du QR
 | Envoi d'un rapport (`front/cripdf.form.php`) | `controlerEnvoi()` | **Avant toute écriture.** Refus : 403 en JSON (`error: controle_depart`, `message`, `csrf`) pour un `fetch`, retour au ticket avec le message sinon |
 | Rapport d'atelier | `enregistrerControle()`, puis `pourRapport()` | Contrôle enregistré avant le PDF, résultat imprimé dedans |
 | Rapport signé et rangé | `enregistrerSortie()` | Les PC sont notés partis. Ne lève jamais d'erreur |
-| « Il part en livraison » | `demanderLivraison()`, crochet `controledepart_ticket` | Tâche créée tout de suite, ou à la dernière validation. `annulerLivraison()` quand le client repart finalement avec |
+| « Il part en livraison » | `demanderLivraison()`, crochet `controledepart_ticket` | Tâche créée tout de suite, ou à la dernière validation. `annulerLivraison()` quand le client repart finalement avec. Attend aussi le retour d'un PC envoyé chez le constructeur |
+| Numéro corrigé sur la fiche | Crochet `controledepart_ticket`, clé `numeros` | `PluginRpMateriel::renommer()` : la liste du ticket suit. Fenêtre déjà ouverte : `numerosAJour()` à l'envoi |
 
 Un rapport vaut remise (`vautRemise()`) quand c'est un rapport d'intervention et que le client y a vraiment signé. L'image d'une
 zone laissée vide compte comme une absence de signature.

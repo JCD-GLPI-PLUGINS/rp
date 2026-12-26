@@ -475,6 +475,21 @@ class PluginRpMateriel {
    }
 
    /**
+    * Numéro corrigé ailleurs (fiche du PC dans Contrôle départ) : la ligne confirmée du ticket suit. Une ligne seulement proposée
+    * suit d'elle-même, à la lecture (PluginRpTicketInfo::detectAll) : rien n'est confirmé à la place du technicien.
+    */
+   static function renommer(int $ticket_id, string $before, string $serial): void {
+      $rows = self::getForTicket($ticket_id);
+      if (!in_array(self::key($before), array_map(static fn(array $row): string => self::key($row['serial']), $rows), true)) {
+         return;
+      }
+      $rows = self::merge($rows, [self::row(['serial' => self::clean($serial), 'avant' => $before])], true);
+      if (self::saveForTicket($ticket_id, $rows) && PluginRpPreparation::getForTicket($ticket_id) !== null) {
+         self::syncPreparation($ticket_id);
+      }
+   }
+
+   /**
     * Le premier matériel reste dans les colonnes d'avant du rapport d'atelier (listes, recherches, autres plugins).
     */
    private static function syncPreparation(int $ticket_id): void {
