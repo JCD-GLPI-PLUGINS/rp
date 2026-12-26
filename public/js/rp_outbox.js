@@ -599,18 +599,6 @@
       return fields;
    }
 
-   /** Le premier envoi a consommé le jeton de la page : sans un nouveau, l'essai suivant serait refusé. */
-   function renewToken(form, token) {
-      if (!token) {
-         return;
-      }
-      var meta = document.querySelector('meta[property="glpi:csrf_token"]');
-      if (meta) {
-         meta.setAttribute('content', token);
-      }
-      form.querySelectorAll('input[name="_glpi_csrf_token"]').forEach(function (input) { input.value = token; });
-   }
-
    function reenableSubmit(form) {
       var btn = form.querySelector('#sig-submitBtn') || form.querySelector('input[type=submit], button[type=submit]');
       if (!btn) {
@@ -726,31 +714,39 @@
          }
       }
 
-      var token = metaToken();
-      var headers = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' };
-
       /*
-       * PREMIER envoi : volontairement NON signalé AJAX.
+       * PREMIER envoi : signalé AJAX, comme le rejeu.
        *
-       * Le noyau lit alors le jeton dans le corps et le consomme, exactement
-       * comme pour la soumission native qu'on remplace. Le serveur voit une
-       * requête en tout point identique à celle d'avant ce module — c'est ce
-       * qui rend le chemin nominal sans surprise. Seul le REJEU, qui n'a plus
-       * de jeton valide en réserve, passe par la branche AJAX.
+       * Une session expirée ressort ainsi en 401. Sans cela, GLPI renvoie vers
+       * la page de connexion, qui répond 200 : l'envoi passait pour réussi et
+       * la signature était perdue. Le jeton, lu dans l'en-tête, est CONSERVÉ :
+       * il sert encore si l'envoi est refusé.
        */
-      var body = encodeFields(fields) + '&_glpi_csrf_token=' + encodeURIComponent(token);
+      var body = encodeFields(fields);
 
-      postWithTimeout(action, body, headers, SEND_TIMEOUT_MS)
-         .then(function (res) {
-            if (res.status === 403) {
-               // Refus de Contrôle départ (PC pas encore validé) : le serveur envoie sa phrase et un nouveau jeton.
-               return res.json().catch(function () { return {}; }).then(function (json) {
-                  throw Object.assign(new Error('refus 403'), {
-                     httpStatus: 403,
-                     refusal: json && json.error === 'controle_depart' ? json : null
-                  });
-               });
+      function send(token, isRetry) {
+         return postWithTimeout(action, body, {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-Glpi-Csrf-Token': token
+         }, SEND_TIMEOUT_MS).then(function (res) {
+            if (res.status !== 403) {
+               return res;
             }
+            return res.json().catch(function () { return {}; }).then(function (json) {
+               // Refus de Contrôle départ (PC pas encore validé) : le serveur envoie sa phrase.
+               var refusal = json && json.error === 'controle_depart' ? json : null;
+               if (!refusal && !isRetry) {
+                  // Session rouverte dans un autre onglet : le jeton de cette page est périmé.
+                  return freshToken(meta.plugin, true).then(function (fresh) { return send(fresh, true); });
+               }
+               throw Object.assign(new Error('refus 403'), { httpStatus: 403, refusal: refusal });
+            });
+         });
+      }
+
+      send(metaToken(), false)
+         .then(function (res) {
             if (res.status === 401) {
                throw Object.assign(new Error('refus ' + res.status), { httpStatus: res.status });
             }
@@ -792,7 +788,6 @@
                form.dataset.outboxHandled = '';
                reenableSubmit(form);
                if (err.refusal) {
-                  renewToken(form, err.refusal.csrf);
                   // `alert` de GLPI ferme toutes les fenêtres : la carte garde la saisie et le tracé.
                   if (!window.ControleDepart || !window.ControleDepart.refus(form, err.refusal.message)) {
                      window.alert(err.refusal.message);

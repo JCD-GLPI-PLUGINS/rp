@@ -357,6 +357,21 @@ $check('livraison faite : un rapport régénéré n\'en recrée pas', PluginRpTi
 $check('… un PC qui attendait sa validation, si', PluginRpTicketActions::creerLivraison($t, 2, false, true) && $tasks() === 2 && $tasks(['state' => Planning::TODO]) === 1
     && !PluginRpTicketActions::livraisonFaite($t), $tasks());
 
+// RP remis en service : une validation faite pendant son arrêt ne lui a pas été signalée.
+if (PluginRpDepart::actif()) {
+    include_once dirname(__DIR__, 2) . '/hook.php';
+    [$ouvert, $clos] = [$ticket('<p>Livraison en attente</p>'), $ticket('<p>Livraison en attente, ticket clos</p>')];
+    foreach ([$ouvert, $clos] as $id) {
+        PluginRpPreparation::saveForTicket($id, ['livraison' => PluginRpPreparation::LIVRAISON_ATTENDUE, 'livraison_users_id' => 2]);
+    }
+    $DB->update('glpi_tickets', ['status' => CommonITILObject::CLOSED], ['id' => $clos]);
+    plugin_rp_activate();
+    plugin_rp_activate();
+    $livraison = static fn(int $id): array => [(int) PluginRpPreparation::getForTicket($id)['livraison'], countElementsInTable('glpi_tickettasks', ['tickets_id' => $id, 'groups_id_tech' => $group])];
+    $check('RP réactivé : la livraison qui n\'attend plus rien est créée, une fois', $livraison($ouvert) === [PluginRpPreparation::LIVRAISON_FAITE, 1], $livraison($ouvert));
+    $check('… pas sur un ticket clos', $livraison($clos) === [PluginRpPreparation::LIVRAISON_ATTENDUE, 0], $livraison($clos));
+}
+
 // Pour Contrôle départ : quels tickets portent ce numéro ?
 $t = $ticket('<p>Numéro tapé avec une espace</p>');
 $DB->insert('glpi_plugin_rp_materiels', ['tickets_id' => $t, 'serial' => '5CG 0000ZX9']);
