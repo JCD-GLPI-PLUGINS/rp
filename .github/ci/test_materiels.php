@@ -1,6 +1,6 @@
 <?php
 /**
- * Plusieurs numéros de série par ticket (3.3.11), sur un vrai GLPI (base jetable, plugin installé et activé).
+ * Plusieurs numéros de série par ticket (3.4.0), sur un vrai GLPI (base jetable, plugin installé et activé).
  *
  *  - détection : aucun numéro, un seul, trois PC de marques différentes, listes dans le texte, même numéro dans deux
  *    sources, numéro d'inventaire signalé comme tel, faux numéros écartés ;
@@ -396,14 +396,14 @@ foreach (['texte' => 'ABC1234', 'objet au lieu d\'une liste' => ['a' => 'ABC1234
 $t = $ticket('<p>Ancien ticket</p>');
 PluginRpPreparation::saveForTicket($t, ['serial' => 'ANCIEN001', 'marque' => 'Dell']);
 $check('ancien ticket : son numéro est lu', $serials(PluginRpMateriel::getForTicket($t)) === ['ANCIEN001']);
-include_once "$plugin/install/update_3310_3311.php";
-update_3310_3311();
-update_3310_3311();
+include_once "$plugin/install/update_3310_340.php";
+update_3310_340();
+update_3310_340();
 $two = $ticket('<p>Ancien ticket à deux PC</p>');
 PluginRpPreparation::saveForTicket($two, ['serial' => '5CG1234ABC / PF2ABCDE', 'marque' => 'HP / Lenovo']);
 $check('ancien ticket « A / B » : deux PC lus', $serials(PluginRpMateriel::getForTicket($two)) === ['5CG1234ABC', 'PF2ABCDE']);
-update_3310_3311();
-update_3310_3311();
+update_3310_340();
+update_3310_340();
 $check('mise à jour : « A / B » donne deux lignes, une seule fois', array_map(static fn($r) => $r['serial'] . '/' . $r['marque'], PluginRpMateriel::getForTicket($two))
     === ['5CG1234ABC/HP', 'PF2ABCDE/Lenovo'], PluginRpMateriel::getForTicket($two));
 $check('mise à jour rejouée : une seule ligne', countElementsInTable('glpi_plugin_rp_materiels', ['tickets_id' => $t]) === 1);
