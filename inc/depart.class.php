@@ -79,7 +79,10 @@ class PluginRpDepart {
    /**
     * État d'un ticket, pour les étapes proposées et la page mobile. Null sans Contrôle départ.
     *
-    * @return array{autorise:bool,avertissement:bool,message:string,a_faire:bool,actifs:int,partis:int,constructeur?:bool}|null
+    * `rapports` : ce que ses réglages font contrôler. « intervention » à faux : ce rapport se signe sans attendre, seuls les
+    * bons signés avec lui attendent.
+    *
+    * @return array{autorise:bool,avertissement:bool,message:string,a_faire:bool,actifs:int,partis:int,constructeur?:bool,rapports?:array{atelier:bool,intervention:bool}}|null
     */
    static function etat(int $tickets_id): ?array {
       if (!self::actif()) {
@@ -274,23 +277,35 @@ class PluginRpDepart {
       }
    }
 
-   /** Ce qui empêche de remettre les PC d'un ticket, sans rien enregistrer. Vide : rien. */
-   static function blocage(int $tickets_id, bool $atelier): string {
+   /**
+    * Ce qui empêche de remettre les PC d'un ticket, sans rien enregistrer. Vide : rien.
+    *
+    * @param ?bool $demande demande de signature lue plus tard : venait-elle d'un compte de l'atelier ? null : la personne connectée
+    */
+   static function blocage(int $tickets_id, bool $atelier, ?bool $demande = null): string {
       if (!self::actif()) {
          return '';
       }
       try {
-         $decision = PluginControledepartPasserelle::peutPartir(['tickets_id' => $tickets_id, 'atelier' => $atelier]);
+         $decision = PluginControledepartPasserelle::peutPartir(['tickets_id' => $tickets_id, 'atelier' => $atelier, 'par_atelier' => $demande]);
          return $decision['autorise'] ? '' : $decision['message'];
       } catch (\Throwable $e) {
          return self::message($e);
       }
    }
 
+   /** Demande de signature : le serveur y note si elle vient d'un compte de l'atelier, quoi que dise le navigateur. */
+   static function marquer(array $demande): array {
+      unset($demande['cd_par_atelier']);
+      return self::actif() && is_callable(['PluginControledepartPasserelle', 'compteAtelier']) && PluginControledepartPasserelle::compteAtelier()
+         ? $demande + ['cd_par_atelier' => 1] : $demande;
+   }
+
    /** Demande de signature à distance dont un PC n'est pas encore validé : la page du client attend. */
    static function demandeBloquee(array $request): bool {
       $payload = (array)json_decode((string)($request['payload'] ?? ''), true);
-      return ($payload['Form'] ?? '') === 'FormRapport' && self::blocage((int)$request['tickets_id'], !empty($payload['cd_atelier'])) !== '';
+      return ($payload['Form'] ?? '') === 'FormRapport' 
+         && self::blocage((int)$request['tickets_id'], !empty($payload['cd_atelier']), !empty($payload['cd_par_atelier'])) !== '';
    }
 
    /**

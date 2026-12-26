@@ -13,7 +13,7 @@ nav_order: 5.5
 
 ![La liste d'un PC dans le rapport d'atelier](../images/controle_depart_atelier.png)
 
-Une courte liste s'affiche pour chaque PC de la partie **Matériel** : type d'appareil, PC ouvert ou non, puis **OK**,
+Si l'administrateur fait contrôler ce rapport, une courte liste s'affiche pour chaque PC de la partie **Matériel** : type d'appareil, PC ouvert ou non, puis **OK**,
 **Défaut** ou **Non applicable** pour chaque point. Un défaut demande une phrase.
 
 - Un PC ajouté dans **Matériel** ajoute sa liste. Un numéro corrigé garde les réponses. Corrigé sur la fiche de Contrôle départ, il
@@ -28,6 +28,9 @@ noté. Au niveau 3, elle se crée tout de suite. Si vous choisissez ensuite **Le
 chez le constructeur attend son retour et son nouveau contrôle.
 
 ## Dans le rapport d'intervention
+
+L'administrateur choisit les rapports contrôlés. Pas de carte ici ? Votre rapport d'intervention se signe comme avant. Un bon de
+livraison signé avec lui attend toujours la validation de son PC.
 
 ![Signature fermée, en attente d'un responsable](../images/controle_depart_ferme.png)
 
@@ -53,4 +56,6 @@ ce bon.
 
 ## Sur le téléphone
 
-La page ouverte par le QR code dit si le PC attend encore. Le bouton **Livré — faire signer** s'ouvre tout seul à la validation.
+La page ouverte par le QR code dit si le PC attend encore. Le bouton **Livré — faire signer** s'ouvre tout seul à la validation. Si
+l'administrateur ne fait pas contrôler votre rapport d'intervention, le bouton reste ouvert pour lui, et la page ne parle que des bons
+de livraison qui attendent.

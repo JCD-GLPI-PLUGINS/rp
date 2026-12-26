@@ -338,9 +338,12 @@ echo "      </div>";
 // Contrôle départ : page fermée tant que le PC n'est pas validé. Elle se rouvre seule. Rapport déjà signé : il ne reste
 // que des bons, et un seul qui peut partir suffit à l'ouvrir. La fenêtre décide ensuite bon par bon.
 $rp_depart = PluginRpDepart::etat($ticket_id);
-$rp_attend = $rp_depart !== null && !$rp_depart['autorise'];
-$rp_ferme  = $rp_attend;
-if ($rp_ferme && $gestion_bl_id > 0 && $rp_mode === 'bl' && is_callable(['PluginGestionDepart', 'blocage'])) {
+// Rapport d'intervention sans contrôle, dans les réglages de Contrôle départ : seuls les bons attendent, et la page reste
+// ouverte s'il y a un rapport à signer.
+$rp_libre  = $rp_depart !== null && !($rp_depart['rapports']['intervention'] ?? true);
+$rp_attend = $rp_depart !== null && !$rp_depart['autorise'] && (!$rp_libre || $gestion_bl_id > 0);
+$rp_ferme  = $rp_attend && !($rp_libre && $rp_mode !== 'bl' && PluginRpAccess::canProduce('rapport_tech') && PluginRpTicketActions::countTasks($ticket_id) > 0);
+if ($rp_ferme && $gestion_bl_id > 0 && ($rp_mode === 'bl' || $rp_libre) && is_callable(['PluginGestionDepart', 'blocage'])) {
    foreach (PluginGestionDepart::lignes($gestion_todo) as $bl_row) {
       if (PluginGestionDepart::blocage([$bl_row]) === '') {
          $rp_ferme = false;
@@ -350,7 +353,7 @@ if ($rp_ferme && $gestion_bl_id > 0 && $rp_mode === 'bl' && is_callable(['Plugin
 }
 if ($rp_attend) {
    echo "      <div class='card-body border-top d-flex align-items-start gap-2' role='status'" . ($rp_ferme ? " id='rp-mobile-ferme'" : '') . ">";
-   echo "        <i class='ti ti-lock mt-1' aria-hidden='true'></i><div>" . htmlescape($rp_depart['message']) . "</div>";
+   echo "        <i class='ti ti-lock mt-1' aria-hidden='true'></i><div>" . htmlescape($rp_libre ? sprintf(__('Bon de livraison : %s', 'rp'), $rp_depart['message']) : $rp_depart['message']) . "</div>";
    echo "      </div>";
 }
 
