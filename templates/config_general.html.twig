@@ -213,7 +213,7 @@
                {{ fields.textField('hotline_credit', current.hotline_credit, __('Crédit à facturer', 'rp'), {
                   maxlength: 255, helper: 'À l’ouverture, la liste montre les tickets dont le crédit contient ce texte. Vide : tous les crédits.',
                }) }}
-               {{ fields.dropdownField('Entity', 'hotline_entities_id', current.hotline_entities_id, __('Catégories de l’entité', 'rp'), {
+               {{ fields.dropdownField('Entity', 'hotline_entite', current.hotline_entite, __('Catégories de l’entité', 'rp'), {
                   toadd: {(-1): __('Toutes les catégories', 'rp')},
                   helper: 'À l’ouverture, la liste montre les catégories créées dans cette entité.',
                }) }}

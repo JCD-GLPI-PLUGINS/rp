@@ -504,7 +504,7 @@ if (!function_exists('rp_pdf_append_images')) {
     if (!empty($_POST['rp_materiels_auto'])) {
         $rp_materiels = $FORM == 'FormPreparation' || $FORM == 'FormRapport' ? PluginRpMateriel::unread($Ticket_id) : [];
     } elseif ($FORM == 'FormPreparation' || $FORM == 'FormRapport') {
-        $rp_materiels_postes = PluginRpMateriel::fromPost($_POST, $FORM == 'FormPreparation' ? 'prep' : 'rp');
+        $rp_materiels_postes = PluginRpDepart::numerosAJour((int)$Ticket_id, PluginRpMateriel::fromPost($_POST, $FORM == 'FormPreparation' ? 'prep' : 'rp'));
         $rp_materiels = $rp_materiels_postes
             ?? ($FORM == 'FormPreparation' ? PluginRpMateriel::getForTicket($Ticket_id) : []);
     }

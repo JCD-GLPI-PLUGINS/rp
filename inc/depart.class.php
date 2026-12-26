@@ -79,7 +79,7 @@ class PluginRpDepart {
    /**
     * État d'un ticket, pour les étapes proposées et la page mobile. Null sans Contrôle départ.
     *
-    * @return array{autorise:bool,avertissement:bool,message:string,a_faire:bool,actifs:int,partis:int}|null
+    * @return array{autorise:bool,avertissement:bool,message:string,a_faire:bool,actifs:int,partis:int,constructeur?:bool}|null
     */
    static function etat(int $tickets_id): ?array {
       if (!self::actif()) {
@@ -93,6 +93,63 @@ class PluginRpDepart {
    }
 
    // ---- Rapport d'atelier --------------------------------------------------------------------------------------------
+
+   /**
+    * Lignes d'un envoi, avec les numéros corrigés depuis sur la fiche du PC : fenêtre restée ouverte, ou demande de
+    * signature faite avant la correction. Un numéro que la personne vient de taper n'est jamais changé.
+    */
+   static function numerosAJour(int $tickets_id, ?array $rows): ?array {
+      if (!$rows || !self::actif() || !is_callable(['PluginControledepartPasserelle', 'numeros'])) {
+         return $rows;
+      }
+      try {
+         $numbers = PluginControledepartPasserelle::numeros($tickets_id);
+      } catch (\Throwable $e) {
+         self::panne($e);
+         return $rows;
+      }
+      foreach ($numbers === [] ? [] : $rows as $i => $row) {
+         $key = PluginRpMateriel::key($row['serial']);
+         if ($key !== '' && $key === PluginRpMateriel::key($row['avant'] ?? '') && isset($numbers[$key])) {
+            $rows[$i]['serial'] = $numbers[$key];
+         }
+      }
+      return $rows;
+   }
+
+   /** Matériels lus dans le ticket : un numéro corrigé depuis sur la fiche du PC est proposé corrigé, une seule fois. */
+   static function numerosDetectes(int $tickets_id, array $rows): array {
+      if (!$rows || !self::actif() || !is_callable(['PluginControledepartPasserelle', 'numeros'])) {
+         return $rows;
+      }
+      try {
+         $numbers = PluginControledepartPasserelle::numeros($tickets_id);
+      } catch (\Throwable $e) {
+         self::panne($e);
+         return $rows;
+      }
+      if ($numbers === []) {
+         return $rows;
+      }
+      $keys = array_map(static fn(array $row): string => PluginRpMateriel::key($row['serial']), $rows);
+      foreach ($rows as $i => $row) {
+         $new = $numbers[$keys[$i]] ?? null;
+         if ($new === null) {
+            continue;
+         }
+         if (in_array(PluginRpMateriel::key($new), $keys, true)) {
+            unset($rows[$i]);
+            continue;
+         }
+         $rows[$i]['serial'] = $new;
+         if ($row['source'] !== PluginRpMateriel::SOURCE_INVENTAIRE) {
+            // Le matériel du parc porte l'ancien numéro : ce n'est plus lui.
+            $rows[$i]['itemtype'] = '';
+            $rows[$i]['items_id'] = 0;
+         }
+      }
+      return array_values($rows);
+   }
 
    /**
     * Enregistre le contrôle de chaque PC et demande la validation, avant de produire le PDF.
@@ -252,6 +309,7 @@ class PluginRpDepart {
          $signer  = trim((string)($post['name'] ?? ''));
          $result  = PluginControledepartPasserelle::enregistrerSortie([
             'tickets_id' => $tickets_id,
+            'atelier'    => !empty($post['cd_atelier']),
             // Le PC d'un bon pas encore signé part avec ce bon, pas avec le rapport.
             'autres'     => $gestion && is_callable(['PluginGestionDepart', 'autres'])
                ? static fn(): array => PluginGestionDepart::autres([$tickets_id]) : [],
@@ -309,14 +367,19 @@ class PluginRpDepart {
     */
    static function demanderLivraison(int $tickets_id, int $users_id): void {
       $state = self::etat($tickets_id);
-      if ($state === null || $state['autorise']) {
+      // Envoyé chez le constructeur, un PC n'est pas à livrer au client : la tâche attend son retour.
+      if ($state === null || ($state['autorise'] && empty($state['constructeur']))) {
          PluginRpPreparation::saveForTicket($tickets_id, ['livraison' => PluginRpPreparation::LIVRAISON_FAITE, 'livraison_users_id' => $users_id]);
-         PluginRpTicketActions::creerLivraison($tickets_id, $users_id);
+         if (!PluginRpTicketActions::creerLivraison($tickets_id, $users_id) && ($state['actifs'] ?? 0) > 0 && PluginRpTicketActions::livraisonFaite($tickets_id)) {
+            Session::addMessageAfterRedirect(__s('Aucune tâche créée : ce ticket a déjà eu sa livraison. Pour un autre PC, ajouter une tâche au groupe de livraison.', 'rp'), true, WARNING);
+         }
          return;
       }
       PluginRpPreparation::saveForTicket($tickets_id, ['livraison' => PluginRpPreparation::LIVRAISON_ATTENDUE, 'livraison_users_id' => $users_id]);
       if (PluginRpTicketActions::groupeLivraison() > 0) {
-         Session::addMessageAfterRedirect(__s('Livraison notée : la tâche sera créée dès que tous les PC du ticket seront validés.', 'rp'), true, INFO);
+         Session::addMessageAfterRedirect($state['autorise']
+            ? __s('Livraison notée. Un PC est noté chez le constructeur : refaire son contrôle, la tâche sera créée ensuite.', 'rp')
+            : __s('Livraison notée : la tâche sera créée dès que tous les PC du ticket seront validés.', 'rp'), true, INFO);
       }
    }
 
@@ -330,15 +393,26 @@ class PluginRpDepart {
          && PluginRpPreparation::saveForTicket($tickets_id, ['livraison' => PluginRpPreparation::LIVRAISON_AUCUNE]);
    }
 
-   /** Contrôle départ signale qu'un PC de ce ticket a changé d'état. */
+   /** Contrôle départ signale qu'un PC de ce ticket a changé d'état, ou de numéro. */
    static function ticketChange($data): void {
       $tickets_id = (int)(is_array($data) ? ($data['tickets_id'] ?? 0) : 0);
+      foreach ((array)($data['numeros'] ?? []) as $old => $new) {
+         PluginRpMateriel::renommer($tickets_id, (string)$old, (string)$new);
+      }
       $prep       = PluginRpPreparation::getForTicket($tickets_id);
       if ($prep === null || (int)($prep['livraison'] ?? 0) !== PluginRpPreparation::LIVRAISON_ATTENDUE) {
          return;
       }
+      $garde = (int)($data['vers'] ?? 0);
+      if ($garde > 0) {
+         // Ticket fusionné : ses PC sont sur le ticket gardé, la livraison qui les attend aussi. Rien n'est créé ici.
+         PluginRpPreparation::saveForTicket($tickets_id, ['livraison' => PluginRpPreparation::LIVRAISON_AUCUNE]);
+         PluginRpPreparation::saveForTicket($garde, ['livraison' => PluginRpPreparation::LIVRAISON_ATTENDUE, 'livraison_users_id' => (int)$prep['livraison_users_id']]);
+         self::ticketChange(['tickets_id' => $garde]);
+         return;
+      }
       $state = self::etat($tickets_id);
-      if ($state === null || !$state['autorise']) {
+      if ($state === null || !$state['autorise'] || !empty($state['constructeur'])) {
          return;
       }
       if ($state['actifs'] === 0 && $state['partis'] > 0) {
@@ -347,7 +421,26 @@ class PluginRpDepart {
          return;
       }
       PluginRpPreparation::saveForTicket($tickets_id, ['livraison' => PluginRpPreparation::LIVRAISON_FAITE]);
-      PluginRpTicketActions::creerLivraison($tickets_id, (int)$prep['livraison_users_id']);
+      self::livrer($tickets_id, (int)$prep['livraison_users_id']);
+   }
+
+   /** Livraison créée par une validation, un réglage ou un arrêt du plugin : une seule phrase, avec tous les tickets. */
+   private static function livrer(int $tickets_id, int $users_id): void {
+      static $tickets = [], $text = '';
+
+      // Une livraison attendue concerne un PC pas encore parti : l'ancienne tâche, déjà faite, n'est pas la sienne.
+      if (!PluginRpTicketActions::creerLivraison($tickets_id, $users_id, false, true)) {
+         return;
+      }
+      $tickets[] = $tickets_id;
+      if ($text !== '' && isset($_SESSION['MESSAGE_AFTER_REDIRECT'][INFO])) {
+         $_SESSION['MESSAGE_AFTER_REDIRECT'][INFO] = array_values(array_diff($_SESSION['MESSAGE_AFTER_REDIRECT'][INFO], [$text]));
+      }
+      $more = count($tickets) - 10;
+      $list = implode(', ', array_slice($tickets, 0, 10));
+      $text = htmlescape(sprintf(_n('Livraison créée pour le ticket %s.', 'Livraisons créées pour les tickets %s.', count($tickets), 'rp'),
+         $more > 0 ? sprintf(_n('%1$s et %2$d autre', '%1$s et %2$d autres', $more, 'rp'), $list, $more) : $list));
+      Session::addMessageAfterRedirect($text, true, INFO);
    }
 
    /** Contrôle départ vient d'être désactivé ou retiré : les livraisons qui attendaient une validation partent. */
@@ -364,7 +457,7 @@ class PluginRpDepart {
       ]) as $row) {
          try {
             if (countElementsInTable('glpi_tickets', ['id' => $row['id_ticket'], 'is_deleted' => 0, 'NOT' => ['status' => array_merge(Ticket::getSolvedStatusArray(), Ticket::getClosedStatusArray())]]) > 0) {
-               PluginRpTicketActions::creerLivraison((int)$row['id_ticket'], (int)$row['livraison_users_id']);
+               self::livrer((int)$row['id_ticket'], (int)$row['livraison_users_id']);
             }
             PluginRpPreparation::saveForTicket((int)$row['id_ticket'], ['livraison' => PluginRpPreparation::LIVRAISON_FAITE]);
          } catch (\Throwable $e) {

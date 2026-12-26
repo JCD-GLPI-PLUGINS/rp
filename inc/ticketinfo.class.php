@@ -195,7 +195,7 @@ class PluginRpTicketInfo {
     * @return array<int,array{serial:string,marque:string,modele:string,type:string,itemtype:string,items_id:int,source:string}>
     */
    static function detectAll(int $ticket_id): array {
-      return $ticket_id > 0 ? self::collectItems($ticket_id)['items'] : [];
+      return $ticket_id > 0 ? PluginRpDepart::numerosDetectes($ticket_id, self::collectItems($ticket_id)['items']) : [];
    }
 
    /**

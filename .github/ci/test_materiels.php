@@ -317,6 +317,46 @@ $many = array_map(static fn(int $i): string => sprintf('LOT%05d', $i), range(1, 
 PluginRpMateriel::saveForTicket($t, PluginRpMateriel::cleanList($many));
 $check('trente numéros : tous, dans l\'ordre', $serials(PluginRpMateriel::getForTicket($t)) === $many);
 
+// Numéro corrigé sur la fiche du PC, dans Contrôle départ : la liste suit.
+$t = $ticket('<p>Deux PC</p>');
+PluginRpPreparation::saveForTicket($t, ['serial' => 'FAUTE0001', 'marque' => 'HP']);
+$send($t, ['prep_materiels' => [['serial' => 'FAUTE0001', 'marque' => 'HP'], ['serial' => 'BON000002']]], 'prep');
+PluginRpDepart::ticketChange(['tickets_id' => $t, 'numeros' => ['FAUTE0001' => 'JUSTE0001']]);
+$rows = PluginRpMateriel::getForTicket($t);
+$check('numéro corrigé ailleurs : la ligne change, avec sa marque', $serials($rows) === ['JUSTE0001', 'BON000002'] && $rows[0]['marque'] === 'HP'
+    && PluginRpPreparation::getForTicket($t)['serial'] === 'JUSTE0001', $rows);
+
+// Ticket fusionné : la livraison qui attend une validation suit les PC, et rien n'est créé sur le ticket qui part.
+$garde = $t + 1000000;
+PluginRpPreparation::saveForTicket($t, ['livraison' => PluginRpPreparation::LIVRAISON_ATTENDUE, 'livraison_users_id' => 2]);
+PluginRpDepart::ticketChange(['tickets_id' => $t, 'vers' => $garde]);
+$prep = PluginRpPreparation::getForTicket($garde) ?? [];
+$check('ticket fusionné : la livraison en attente passe sur le ticket gardé',
+    [(int) PluginRpPreparation::getForTicket($t)['livraison'], (int) ($prep['livraison_users_id'] ?? 0)] === [PluginRpPreparation::LIVRAISON_AUCUNE, 2]
+    && (int) ($prep['livraison'] ?? 0) !== PluginRpPreparation::LIVRAISON_AUCUNE
+    && countElementsInTable('glpi_tickettasks', ['tickets_id' => $t]) === 0, $prep);
+$DB->delete('glpi_plugin_rp_preparations', ['id_ticket' => $garde]);
+PluginRpPreparation::saveForTicket($t, ['livraison' => PluginRpPreparation::LIVRAISON_AUCUNE]);
+PluginRpDepart::ticketChange(['tickets_id' => $t, 'numeros' => ['INCONNU01' => 'JUSTE0003']]);
+$check('numéro absent de la liste : rien n\'est ajouté', $serials(PluginRpMateriel::getForTicket($t)) === ['JUSTE0001', 'BON000002']);
+$t = $ticket('<p>PC du parc au mauvais numéro</p>');
+$link($t, $computer(['serial' => 'FAUTE0003', 'marque' => 'Dell']));
+PluginRpDepart::ticketChange(['tickets_id' => $t, 'numeros' => ['FAUTE0003' => 'JUSTE0003']]);
+$check('numéro seulement proposé par le parc : rien n\'est confirmé à la place du technicien', PluginRpMateriel::getForTicket($t) === []
+    && $serials(PluginRpMateriel::forForm($t)['rows']) === ['FAUTE0003'], PluginRpMateriel::forForm($t)['rows']);
+
+// Livraison : une seule tâche par ticket. Un PC revenu, ou ajouté après une livraison déjà faite, a la sienne.
+$group = $dropdown('glpi_groups', 'Livreurs exemple');
+PluginRpConfig::getInstance()->fields['groups_id_livraison'] = $group;
+$t     = $ticket('<p>PC à livrer</p>');
+$tasks = static fn(array $where = []): int => countElementsInTable('glpi_tickettasks', ['tickets_id' => $t, 'groups_id_tech' => $group] + $where);
+$check('livraison : la tâche est créée une seule fois', PluginRpTicketActions::creerLivraison($t, 2, false) && !PluginRpTicketActions::creerLivraison($t, 2, false)
+    && !PluginRpTicketActions::creerLivraison($t, 2, false, true) && $tasks() === 1 && !PluginRpTicketActions::livraisonFaite($t), $tasks());
+$DB->update('glpi_tickettasks', ['state' => Planning::DONE], ['tickets_id' => $t]);
+$check('livraison faite : un rapport régénéré n\'en recrée pas', PluginRpTicketActions::livraisonFaite($t) && !PluginRpTicketActions::creerLivraison($t, 2, false) && $tasks() === 1);
+$check('… un PC qui attendait sa validation, si', PluginRpTicketActions::creerLivraison($t, 2, false, true) && $tasks() === 2 && $tasks(['state' => Planning::TODO]) === 1
+    && !PluginRpTicketActions::livraisonFaite($t), $tasks());
+
 // Pour Contrôle départ : quels tickets portent ce numéro ?
 $t = $ticket('<p>Numéro tapé avec une espace</p>');
 $DB->insert('glpi_plugin_rp_materiels', ['tickets_id' => $t, 'serial' => '5CG 0000ZX9']);

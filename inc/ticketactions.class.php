@@ -42,6 +42,14 @@ class PluginRpTicketActions {
       return (int)(PluginRpConfig::getInstance()->fields['groups_id_livraison'] ?? 0);
    }
 
+   /** Ce ticket a-t-il déjà eu une tâche de livraison, terminée depuis ? */
+   static function livraisonFaite(int $tickets_id): bool {
+      $task = static fn(array $more): int => countElementsInTable('glpi_tickettasks', [
+         'tickets_id' => $tickets_id, 'groups_id_tech' => self::groupeLivraison(), 'content' => ['LIKE', '%' . self::LIVRAISON_MARQUEUR . '%'],
+      ] + $more);
+      return self::groupeLivraison() > 0 && $task(['state' => Planning::TODO]) === 0 && $task([]) > 0;
+   }
+
    /**
     * Tâche de livraison d'un ticket, une seule fois : le groupe des livreurs prend le ticket, les autres intervenants le
     * quittent. Appelée à la fin du rapport d'atelier, ou à la validation des PC par Contrôle départ.
@@ -49,12 +57,16 @@ class PluginRpTicketActions {
     * Aucun groupe de livraison configuré : RIEN ne se passe, et rien n'est dit. L'absence de groupe est le moyen de
     * désactiver ce mécanisme, pas un oubli à signaler.
     *
-    * @param int $users_id auteur de la tâche : le technicien du rapport
+    * @param int  $users_id auteur de la tâche : le technicien du rapport
+    * @param bool $dire     faux : la personne n'est pas sur ce ticket, l'appelant dit lui-même ce qui a été fait
+    * @param bool $encore   vrai : une ancienne tâche déjà faite ne compte pas, celle-ci est pour un PC revenu ou ajouté
+    * @return bool vrai si la tâche vient d'être créée
     */
-   static function creerLivraison(int $tickets_id, int $users_id): void {
+   static function creerLivraison(int $tickets_id, int $users_id, bool $dire = true, bool $encore = false): bool {
       global $DB;
 
-      $message = static fn(string $text, int $type) => Session::addMessageAfterRedirect($text, true, $type);
+      $message = static fn(string $text, int $type) => $dire || $type !== INFO ? Session::addMessageAfterRedirect($text, true, $type) : null;
+      $cree    = false;
 
       $livraison_group = self::groupeLivraison();
 
@@ -72,7 +84,7 @@ class PluginRpTicketActions {
             'tickets_id'     => $tickets_id,
             'groups_id_tech' => $livraison_group,
             'content'        => ['LIKE', '%' . PluginRpTicketActions::LIVRAISON_MARQUEUR . '%'],
-         ]) > 0;
+         ] + ($encore ? ['state' => Planning::TODO] : [])) > 0;
       }
 
       if ($livraison_group > 0 && !$livraison_existe) {
@@ -158,6 +170,7 @@ class PluginRpTicketActions {
                $ticket->update(['id' => $tickets_id, 'status' => Ticket::ASSIGNED]);
             }
 
+            $cree = true;
             $message(__('Tâche de livraison créée et ticket attribué au groupe.', 'rp'), INFO);
 
             // Dit à voix haute : une réattribution silencieuse laisserait le
@@ -175,6 +188,7 @@ class PluginRpTicketActions {
             $message(__("Échec de la création de la tâche de livraison.", 'rp'), WARNING);
          }
       }
+      return $cree;
    }
 
    /**

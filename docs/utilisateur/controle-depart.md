@@ -16,13 +16,16 @@ nav_order: 5.5
 Une courte liste s'affiche pour chaque PC de la partie **Matériel** : type d'appareil, PC ouvert ou non, puis **OK**,
 **Défaut** ou **Non applicable** pour chaque point. Un défaut demande une phrase.
 
-- Un PC ajouté dans **Matériel** ajoute sa liste. Un numéro corrigé garde les réponses.
+- Un PC ajouté dans **Matériel** ajoute sa liste. Un numéro corrigé garde les réponses. Corrigé sur la fiche de Contrôle départ, il
+  l'est aussi dans le rapport.
+- Un défaut est enregistré, mais aucune demande ne part : la carte le dit.
 - **Génération du PDF** enregistre le contrôle, produit le rapport et prévient les responsables. Réponse oubliée : rien n'est
   envoyé, la fenêtre dit laquelle et garde la saisie.
 - Le PDF imprime le résultat de chaque PC.
 
-**Il part en livraison** : la tâche de livraison se crée quand **tous** les PC du ticket sont validés, une seule fois. Avant, le
-choix est noté. Si vous choisissez ensuite **Le client repart avec**, cette livraison est annulée et la fenêtre le dit.
+**Il part en livraison** : au niveau 4, la tâche de livraison se crée quand **tous** les PC du ticket sont validés. Avant, le choix est
+noté. Au niveau 3, elle se crée tout de suite. Si vous choisissez ensuite **Le client repart avec**, cette livraison est annulée et la fenêtre le dit. Un PC envoyé
+chez le constructeur attend son retour et son nouveau contrôle.
 
 ## Dans le rapport d'intervention
 
@@ -45,8 +48,8 @@ ce bon.
 - **Signature à distance** : la demande part seulement si le PC est validé. Si la validation est annulée ensuite, la page du client
   dit que le document n'est pas encore prêt. Le même lien resservira.
 - **Tablette** : même règle.
-- **Sans réseau** : la signature est **toujours gardée**. À son arrivée, un PC pas validé est noté « départ non contrôlé » et les
-  responsables sont prévenus.
+- **Sans réseau** : la signature est **toujours gardée**. À son arrivée, au niveau 4, un PC pas validé est noté « départ non contrôlé »
+  et les responsables sont prévenus.
 
 ## Sur le téléphone
 

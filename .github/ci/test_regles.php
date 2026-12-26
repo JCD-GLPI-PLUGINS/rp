@@ -349,9 +349,9 @@ $check('Contrôle départ : seule PluginRpDepart l\'appelle, et jamais ses table
 
 // --- Rapports hotline : critères réglables (3.3.12) -----------------------------------------------------------------
 require_once "$plugin/install/update_3311_3312.php";
-$reglages = static fn(): array => $DB->request(['SELECT' => ['hotline_credit', 'hotline_entities_id'], 'FROM' => 'glpi_plugin_rp_configs', 'WHERE' => ['id' => 1]])->current() ?? [];
+$reglages = static fn(): array => $DB->request(['SELECT' => ['hotline_credit', 'hotline_entite'], 'FROM' => 'glpi_plugin_rp_configs', 'WHERE' => ['id' => 1]])->current() ?? [];
 $sansColonnes = static function () use ($DB): void {
-    $DB->doQuery('ALTER TABLE `glpi_plugin_rp_configs` DROP `hotline_credit`, DROP `hotline_entities_id`');
+    $DB->doQuery('ALTER TABLE `glpi_plugin_rp_configs` DROP `hotline_credit`, DROP `hotline_entite`');
 };
 $avant = $reglages();
 $DB->insert('glpi_entities', ['name' => 'Essai EASI Support', 'completename' => 'Entité racine > Essai EASI Support', 'entities_id' => 0, 'level' => 2]);
@@ -359,20 +359,20 @@ $entite = (int) $DB->insertId();
 $sansColonnes();
 update_3311_3312();
 $check('rapports hotline : une mise à jour garde le critère du crédit', ($reglages()['hotline_credit'] ?? null) === 'à Mettre en facturation');
-$check('rapports hotline : une entité sans catégorie n\'est pas reprise', (int) ($reglages()['hotline_entities_id'] ?? 0) === -1);
+$check('rapports hotline : une entité sans catégorie n\'est pas reprise', (int) ($reglages()['hotline_entite'] ?? 0) === -1);
 $DB->insert('glpi_itilcategories', ['name' => 'Essai', 'completename' => 'Essai', 'entities_id' => $entite]);
 $categorie = (int) $DB->insertId();
 $sansColonnes();
 update_3311_3312();
-$check('rapports hotline : une mise à jour garde les catégories d\'avant', (int) ($reglages()['hotline_entities_id'] ?? 0) === $entite, json_encode($reglages()));
-$DB->update('glpi_plugin_rp_configs', ['hotline_credit' => '', 'hotline_entities_id' => -1], ['id' => 1]);
+$check('rapports hotline : une mise à jour garde les catégories d\'avant', (int) ($reglages()['hotline_entite'] ?? 0) === $entite, json_encode($reglages()));
+$DB->update('glpi_plugin_rp_configs', ['hotline_credit' => '', 'hotline_entite' => -1], ['id' => 1]);
 update_3311_3312();
-$check('rapports hotline : rejouée, la mise à jour ne revient pas sur un réglage', $reglages() == ['hotline_credit' => '', 'hotline_entities_id' => -1]);
+$check('rapports hotline : rejouée, la mise à jour ne revient pas sur un réglage', $reglages() == ['hotline_credit' => '', 'hotline_entite' => -1]);
 $sansColonnes();
 update_3311_3312(true);
-$check('rapports hotline : installation neuve sans critère', $reglages() == ['hotline_credit' => '', 'hotline_entities_id' => -1]);
+$check('rapports hotline : installation neuve sans critère', $reglages() == ['hotline_credit' => '', 'hotline_entite' => -1]);
 $criteres = static function (string $credit, int $entity): array {
-    PluginRpConfig::getInstance()->fields = ['hotline_credit' => $credit, 'hotline_entities_id' => $entity] + PluginRpConfig::getInstance()->fields;
+    PluginRpConfig::getInstance()->fields = ['hotline_credit' => $credit, 'hotline_entite' => $entity] + PluginRpConfig::getInstance()->fields;
     return array_column(PluginRpHotlinetogenerate::getDefaultSearchRequest()['criteria'], 'value', 'field');
 };
 $check('rapports hotline : sans réglage, un seul critère', count($criteres('', -1)) === 1);

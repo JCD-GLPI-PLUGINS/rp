@@ -22,8 +22,8 @@ function update_3311_3312(bool $neuf = false): void
             $DB->update('glpi_plugin_rp_configs', ['hotline_credit' => 'à Mettre en facturation'], [1]);
          }
       }
-      if (!$DB->fieldExists('glpi_plugin_rp_configs', 'hotline_entities_id', false)) {
-         $DB->doQuery("ALTER TABLE `glpi_plugin_rp_configs` ADD `hotline_entities_id` INT NOT NULL DEFAULT -1");
+      if (!$DB->fieldExists('glpi_plugin_rp_configs', 'hotline_entite', false)) {
+         $DB->doQuery("ALTER TABLE `glpi_plugin_rp_configs` ADD `hotline_entite` INT NOT NULL DEFAULT -1");
          if (!$neuf) {
             // L'ancienne règle : première entité avec des catégories dont le nom, sans espace, contient l'un de ces mots.
             foreach ($DB->request([
@@ -35,7 +35,7 @@ function update_3311_3312(bool $neuf = false): void
                'ORDER'      => 'e.completename ASC',
             ]) as $row) {
                if (preg_match('/eas[iy]support/', (string)preg_replace('/[^a-z]/', '', mb_strtolower((string)$row['name'])))) {
-                  $DB->update('glpi_plugin_rp_configs', ['hotline_entities_id' => (int)$row['id']], [1]);
+                  $DB->update('glpi_plugin_rp_configs', ['hotline_entite' => (int)$row['id']], [1]);
                   break;
                }
             }

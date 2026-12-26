@@ -481,7 +481,7 @@ abstract class PluginRpTogenerate extends CommonDBTM implements \Glpi\Search\Def
 
    /** Réglage « Catégories de l'entité » : l'entité choisie ; -1 si aucune, ou si cette personne n'y voit aucune catégorie. */
    static function defaultGroup(): int {
-      $entity = (int)(PluginRpConfig::getInstance()->fields['hotline_entities_id'] ?? -1);
+      $entity = (int)(PluginRpConfig::getInstance()->fields['hotline_entite'] ?? -1);
       return isset(self::categoryTree()['groups'][$entity]) ? $entity : -1;
    }
 
