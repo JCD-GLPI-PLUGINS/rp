@@ -389,6 +389,10 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($plugin, F
         $propre[] = basename($path);
     }
 }
+// GLPI 12 : une photo marquée « Privé » ne s'imprime pas dans le rapport du client.
+foreach (['front/cripdf.form.php', 'front/export.massive.php', 'inc/preparation.class.php', 'inc/cri.class.php'] as $rel) {
+    $check("photos du ticket : $rel laisse les documents privés", preg_match('/glpi_documents_items.{0,700}?is_private\W+0/s', (string) file_get_contents("$plugin/$rel")) === 1);
+}
 $check('rapports hotline : plus aucun nom propre à une installation dans le code', $propre === [], implode(', ', $propre));
 
 echo $failures === 0 ? "\nToutes les règles sont respectées.\n" : "\n$failures règle(s) en échec.\n";

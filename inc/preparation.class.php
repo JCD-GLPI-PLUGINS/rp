@@ -319,6 +319,7 @@ class PluginRpPreparation extends CommonDBTM {
          'WHERE'      => [
             'glpi_documents_items.itemtype' => $itemtype,
             'glpi_documents_items.items_id' => $ids,
+            'glpi_documents_items.is_private' => 0,
             'glpi_documents.mime'           => ['image/jpeg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/gif'],
          ],
       ])->current();

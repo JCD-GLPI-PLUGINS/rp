@@ -264,6 +264,12 @@ function plugin_rp_install() {
    return true;
 }
 
+/** RP remis en service : un PC a pu être validé pendant son arrêt. Rien ici n'empêche l'activation. */
+function plugin_rp_activate() {
+   PluginRpDepart::reprendreLivraisons();
+   return true;
+}
+
 function plugin_rp_uninstall() {
    global $DB;
 

@@ -443,20 +443,44 @@ class PluginRpDepart {
       Session::addMessageAfterRedirect($text, true, INFO);
    }
 
-   /** Contrôle départ vient d'être désactivé ou retiré : les livraisons qui attendaient une validation partent. */
-   static function pluginRetire($name): void {
+   /** Livraisons qui attendent la validation des PC ; `ouvert` : le ticket n'est ni résolu, ni clos, ni à la corbeille. */
+   private static function livraisonsAttendues(): array {
       global $DB;
-
-      if ($name !== 'controledepart' || !$DB->fieldExists('glpi_plugin_rp_preparations', 'livraison')) {
-         return;
+      if (!$DB->fieldExists('glpi_plugin_rp_preparations', 'livraison')) {
+         return [];
       }
-      foreach ($DB->request([
+      $rows = iterator_to_array($DB->request([
          'SELECT' => ['id_ticket', 'livraison_users_id'],
          'FROM'   => 'glpi_plugin_rp_preparations',
          'WHERE'  => ['livraison' => PluginRpPreparation::LIVRAISON_ATTENDUE],
-      ]) as $row) {
+      ]), false);
+      foreach ($rows as $i => $row) {
+         $rows[$i]['ouvert'] = countElementsInTable('glpi_tickets', ['id' => $row['id_ticket'], 'is_deleted' => 0, 'NOT' => ['status' => array_merge(Ticket::getSolvedStatusArray(), Ticket::getClosedStatusArray())]]) > 0;
+      }
+      return $rows;
+   }
+
+   /** RP remis en service : une validation faite pendant son arrêt ne lui a pas été signalée. */
+   static function reprendreLivraisons(): void {
+      foreach (self::actif() ? self::livraisonsAttendues() : [] as $row) {
          try {
-            if (countElementsInTable('glpi_tickets', ['id' => $row['id_ticket'], 'is_deleted' => 0, 'NOT' => ['status' => array_merge(Ticket::getSolvedStatusArray(), Ticket::getClosedStatusArray())]]) > 0) {
+            if ($row['ouvert']) {
+               self::ticketChange(['tickets_id' => (int)$row['id_ticket']]);
+            }
+         } catch (\Throwable $e) {
+            \Glpi\Error\ErrorHandler::logCaughtException($e);
+         }
+      }
+   }
+
+   /** Contrôle départ vient d'être désactivé ou retiré : les livraisons qui attendaient une validation partent. */
+   static function pluginRetire($name): void {
+      if ($name !== 'controledepart') {
+         return;
+      }
+      foreach (self::livraisonsAttendues() as $row) {
+         try {
+            if ($row['ouvert']) {
                self::livrer((int)$row['id_ticket'], (int)$row['livraison_users_id']);
             }
             PluginRpPreparation::saveForTicket((int)$row['id_ticket'], ['livraison' => PluginRpPreparation::LIVRAISON_FAITE]);

@@ -49,7 +49,8 @@ if (!function_exists('rp_collect_item_document_paths')) {
           FROM glpi_documents_items di
           INNER JOIN glpi_documents d ON d.id = di.documents_id
           WHERE di.items_id = $itemId
-            AND di.itemtype = '$itemtypeEsc'"
+            AND di.itemtype = '$itemtypeEsc'
+            AND di.is_private = 0"
       );
 
       if ($res) {

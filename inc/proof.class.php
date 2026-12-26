@@ -1575,6 +1575,7 @@ class PluginRpProof extends CommonDBTM {
       }
       $msg  = "Indiquez l'adresse e-mail du client (Mail client) pour lui envoyer le lien de signature.";
       $fail = "La demande n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez.";
+      $ended = "Votre session GLPI a expiré. Reconnectez-vous dans un autre onglet, puis recommencez.";
       $js   = "var b=this,f=b.form;if(!f||!window.fetch||!window.FormData){return true;}"
             . "var m=f.querySelector('[name=email]');"
             . "if(m&&!/^\\S+@\\S+\\.\\S+$/.test((m.value||'').trim())){alert(" . json_encode($msg) . ");m.focus();return false;}"
@@ -1586,10 +1587,11 @@ class PluginRpProof extends CommonDBTM {
             . "function g(on){for(i=0;i<s.length;i++){s[i].disabled=on;s[i].style.opacity=on?'.45':'';s[i].style.filter=on?'grayscale(1)':'';s[i].style.cursor=on?'not-allowed':'';}}"
             . "g(true);"
             . "b.innerHTML='<span class=\\'spinner-border spinner-border-sm me-1\\' role=\\'status\\'></span>Envoi en cours…';"
-            . "fetch(f.getAttribute('action'),{method:'POST',body:d,credentials:'same-origin',headers:{'X-Requested-With':'fetch'}})"
-            // Refus de Contrôle départ : sa phrase. Autre échec : comme avant.
+            . "fetch(f.getAttribute('action'),{method:'POST',body:d,credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}})"
+            // Signalé AJAX : une session expirée répond 401, au lieu de la page de connexion prise pour un succès.
+            // Refus de Contrôle départ : sa phrase.
             . ".then(function(r){if(r.ok){window.location.reload();return;}return r.json().catch(function(){return{};}).then(function(j){"
-            . "var e=new Error(r.status);e.cd=j&&j.error==='controle_depart'?j:null;throw e;});})"
+            . "var e=new Error(r.status);e.cd=j&&j.error==='controle_depart'?j:(r.status===401?{message:" . json_encode($ended) . "}:null);throw e;});})"
             . ".catch(function(e){g(false);b.innerHTML=h;b.removeAttribute('data-busy');"
             . "if(e&&e.cd&&window.ControleDepart&&ControleDepart.refus(f,e.cd.message)){return;}"
             . "alert(e&&e.cd?e.cd.message:" . json_encode($fail) . ");});"

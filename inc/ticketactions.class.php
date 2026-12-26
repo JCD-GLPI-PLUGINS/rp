@@ -37,6 +37,14 @@ class PluginRpTicketActions {
     */
    const LIVRAISON_MARQUEUR = 'Matériel à livrer au client.';
 
+   /**
+    * À ajouter quand le rapport corrige une tâche : depuis GLPI 12, une tâche modifiée par le demandeur rouvre un ticket
+    * résolu. Un ticket en attente garde la règle de GLPI.
+    */
+   static function sansReouverture(int $tickets_id): array {
+      return countElementsInTable('glpi_tickets', ['id' => $tickets_id, 'status' => CommonITILObject::WAITING]) > 0 ? [] : ['_no_reopen' => true];
+   }
+
    /** Groupe des livreurs, 0 quand la livraison n'est pas utilisée. */
    static function groupeLivraison(): int {
       return (int)(PluginRpConfig::getInstance()->fields['groups_id_livraison'] ?? 0);

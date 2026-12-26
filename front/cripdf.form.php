@@ -314,7 +314,8 @@ if (!function_exists('rp_collect_item_document_paths')) {
              FROM glpi_documents_items di
              INNER JOIN glpi_documents d ON d.id = di.documents_id
              WHERE di.items_id = $itemId
-               AND di.itemtype = '$itemtypeEsc'"
+               AND di.itemtype = '$itemtypeEsc'
+               AND di.is_private = 0"
         );
 
         if ($res) {
@@ -684,7 +685,7 @@ if (($config->fields['update_task_on_generate'] ?? 0) == 1) {
                     'id' => $task_id,
                     'tickets_id' => $Ticket_id,
                     'content' => $new_content
-                ];
+                ] + PluginRpTicketActions::sansReouverture($Ticket_id);
 
                 if ($ticket_task->update($input)) {
                     $updated_tasks++;
@@ -2205,7 +2206,7 @@ $glpi_plugin_rp_cridetails = $DB->doQuery("SELECT * FROM `glpi_plugin_rp_crideta
                         
                 $input = ['id' => $Task_id,
                             'tickets_id' => $Ticket_id,
-                            'content' => pluginRpMaskSessionPassword($content)];
+                            'content' => pluginRpMaskSessionPassword($content)] + PluginRpTicketActions::sansReouverture($Ticket_id);
 
                 if($ticket_task->update($input)){
                     message('Élément mit à jour avec succès : (Tâche -> '.$Task_id.')', INFO);

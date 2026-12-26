@@ -675,21 +675,23 @@
          }
       }
 
-      var headers = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' };
-
       /*
-       * PREMIER envoi : volontairement NON signalé AJAX.
+       * PREMIER envoi : signalé AJAX, comme le rejeu.
        *
-       * Le serveur voit une requête en tout point identique à la soumission
-       * native qu'on remplace — c'est ce qui rend le chemin nominal sans
-       * surprise. Seul le REJEU se signale AJAX.
+       * Une session expirée ressort ainsi en 401. Sans cela, GLPI renvoie vers
+       * la page de connexion, qui répond 200 : l'envoi passait pour réussi et
+       * la signature était perdue.
        */
+      var headers = {
+         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+         'X-Requested-With': 'XMLHttpRequest'
+      };
       var body = encodeFields(fields);
 
       postWithTimeout(action, body, headers, SEND_TIMEOUT_MS)
          .then(function (res) {
             if (res.status === 403) {
-               // Refus de Contrôle départ (PC pas encore validé) : le serveur envoie sa phrase et un nouveau jeton.
+               // Refus de Contrôle départ (PC pas encore validé) : le serveur envoie sa phrase.
                return res.json().catch(function () { return {}; }).then(function (json) {
                   throw Object.assign(new Error('refus 403'), {
                      httpStatus: 403,

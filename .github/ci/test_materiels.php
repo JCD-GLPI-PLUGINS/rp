@@ -357,6 +357,36 @@ $check('livraison faite : un rapport régénéré n\'en recrée pas', PluginRpTi
 $check('… un PC qui attendait sa validation, si', PluginRpTicketActions::creerLivraison($t, 2, false, true) && $tasks() === 2 && $tasks(['state' => Planning::TODO]) === 1
     && !PluginRpTicketActions::livraisonFaite($t), $tasks());
 
+// RP remis en service : une validation faite pendant son arrêt ne lui a pas été signalée.
+if (PluginRpDepart::actif()) {
+    include_once dirname(__DIR__, 2) . '/hook.php';
+    [$ouvert, $clos] = [$ticket('<p>Livraison en attente</p>'), $ticket('<p>Livraison en attente, ticket clos</p>')];
+    foreach ([$ouvert, $clos] as $id) {
+        PluginRpPreparation::saveForTicket($id, ['livraison' => PluginRpPreparation::LIVRAISON_ATTENDUE, 'livraison_users_id' => 2]);
+    }
+    $DB->update('glpi_tickets', ['status' => CommonITILObject::CLOSED], ['id' => $clos]);
+    plugin_rp_activate();
+    plugin_rp_activate();
+    $livraison = static fn(int $id): array => [(int) PluginRpPreparation::getForTicket($id)['livraison'], countElementsInTable('glpi_tickettasks', ['tickets_id' => $id, 'groups_id_tech' => $group])];
+    $check('RP réactivé : la livraison qui n\'attend plus rien est créée, une fois', $livraison($ouvert) === [PluginRpPreparation::LIVRAISON_FAITE, 1], $livraison($ouvert));
+    $check('… pas sur un ticket clos', $livraison($clos) === [PluginRpPreparation::LIVRAISON_ATTENDUE, 0], $livraison($clos));
+}
+
+// Tâche corrigée depuis le rapport par le demandeur du ticket : un ticket résolu le reste.
+$t    = $ticket('<p>Ticket résolu</p>');
+$task = $DB->insert('glpi_tickettasks', ['tickets_id' => $t, 'users_id' => 2, 'content' => 'avant', 'state' => Planning::DONE]) ? $DB->insertId() : 0;
+$DB->insert('glpi_tickets_users', ['tickets_id' => $t, 'users_id' => (int) Session::getLoginUserID(), 'type' => CommonITILActor::REQUESTER]);
+$DB->delete('glpi_tickets_users', ['tickets_id' => $t, 'type' => CommonITILActor::ASSIGN]);
+$statut = static function (array $more) use ($DB, $t, $task): int {
+    $DB->update('glpi_tickets', ['status' => CommonITILObject::SOLVED], ['id' => $t]);
+    (new TicketTask())->update(['id' => $task, 'tickets_id' => $t, 'content' => uniqid('après ')] + $more);
+    return (int) (Ticket::getById($t)->fields['status']);
+};
+$check('tâche corrigée depuis le rapport : le ticket reste résolu', [$statut([]) !== CommonITILObject::SOLVED, $statut(PluginRpTicketActions::sansReouverture($t))]
+    === [true, CommonITILObject::SOLVED]);
+$DB->update('glpi_tickets', ['status' => CommonITILObject::WAITING], ['id' => $t]);
+$check('… un ticket en attente garde la règle de GLPI', PluginRpTicketActions::sansReouverture($t) === []);
+
 // Pour Contrôle départ : quels tickets portent ce numéro ?
 $t = $ticket('<p>Numéro tapé avec une espace</p>');
 $DB->insert('glpi_plugin_rp_materiels', ['tickets_id' => $t, 'serial' => '5CG 0000ZX9']);

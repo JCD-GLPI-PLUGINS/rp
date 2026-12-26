@@ -261,7 +261,7 @@ class PluginRpCri extends CommonDBTM {
             $row = $DB->request([
                'SELECT' => ['documents_id'],
                'FROM'   => 'glpi_documents_items',
-               'WHERE'  => ['itemtype' => $itemtype, 'items_id' => $itemId],
+               'WHERE'  => ['itemtype' => $itemtype, 'items_id' => $itemId, 'is_private' => 0],
                'LIMIT'  => 1,
             ])->current();
             $docItemByItemId[$key] = (int)($row['documents_id'] ?? 0);
