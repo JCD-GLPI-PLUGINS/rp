@@ -382,8 +382,9 @@ $statut = static function (array $more) use ($DB, $t, $task): int {
     (new TicketTask())->update(['id' => $task, 'tickets_id' => $t, 'content' => uniqid('après ')] + $more);
     return (int) (Ticket::getById($t)->fields['status']);
 };
-$check('tâche corrigée depuis le rapport : le ticket reste résolu', [$statut([]) !== CommonITILObject::SOLVED, $statut(PluginRpTicketActions::sansReouverture($t))]
-    === [true, CommonITILObject::SOLVED]);
+// Sans l'aide de RP, GLPI 12.0.0 le rouvre ; GLPI 12.0.1 ne le fait plus. Seul le résultat compte ici.
+$apres = $statut(PluginRpTicketActions::sansReouverture($t));
+$check('tâche corrigée depuis le rapport : le ticket reste résolu', $apres === CommonITILObject::SOLVED, $apres);
 $DB->update('glpi_tickets', ['status' => CommonITILObject::WAITING], ['id' => $t]);
 $check('… un ticket en attente garde la règle de GLPI', PluginRpTicketActions::sansReouverture($t) === []);
 
